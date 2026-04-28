@@ -1,18 +1,18 @@
 import type { Question, Questionnaire } from './types';
 
 /**
- * v1 questionnaire: 18 questions — 6 each in competence (x), compliance (y),
- * and authenticity probes (z) — with parallel self/observer phrasings.
+ * v1 questionnaire — 20 items:
+ *   q01–q06 → Expertise axis (X)     专业 ↔ 外行
+ *   q07–q12 → Compliance axis (Y)    顺从 ↔ 独立
+ *   q13–q18 → Authenticity axis (Z)  本真 ↔ 扮演
+ *   q19, q20 → Consistency probe pair
+ *       Only feeds confidence, never touches coordinates. Worded so a
+ *       respondent won't notice they address the same thing.
  *
  * axis_delta convention:
- *   x = competence  (+1 technical, -1 non-technical)
- *   y = compliance  (+1 yes-man,   -1 no-man)
- *   z = authenticity direct contribution (rare; mostly inferred via probes)
- *
- * Probe pairs:
- *   q16 ↔ q04 (compliance probe)
- *   q17 ↔ q01 (competence probe — tests cross-axis probe-pair scoring)
- *   q18 ↔ q11 (compliance-behavior probe)
+ *   x = expertise      (+1 expert,  −1 outsider)
+ *   y = compliance     (+1 conform, −1 autonomous)
+ *   z = authenticity   (+1 authentic, −1 performative)
  */
 
 const likertOptions = (
@@ -48,29 +48,29 @@ const probeFrequencyOptions = (): Question['variants']['observer']['options'] =>
 ];
 
 const questions: Question[] = [
-  // ═══════════════════════════ COMPETENCE (X) ═══════════════════════════
+  // ═══════════════════════════ EXPERTISE (X) ═══════════════════════════
   {
-    id: 'q01_competence_likert',
+    id: 'q01_expertise_likert',
     weight: 0.7,
     variants: {
       self: {
         type: 'likert',
         text_en:
-          'I can independently judge the merit of a technical proposal without deferring to authority.',
-        text_zh: '我能独立判断一个技术方案的优劣，不依赖外部权威。',
+          'I can independently judge whether a technical proposal is sound, without leaning on authority.',
+        text_zh: '我能独立判断一个技术方案靠不靠谱，不依赖权威。',
         options: likertOptions('x'),
       },
       observer: {
         type: 'likert',
         text_en:
-          'They can independently judge the merit of a technical proposal (from what you’ve seen).',
-        text_zh: '他/她能独立判断技术方案的优劣（据你观察）。',
+          'They can independently judge whether a technical proposal is sound (from what you’ve seen).',
+        text_zh: '他/她能独立判断技术方案是否靠谱（据你观察）。',
         options: likertOptions('x'),
       },
     },
   },
   {
-    id: 'q02_competence_scenario',
+    id: 'q02_expertise_scenario',
     weight: 1.0,
     variants: {
       self: {
@@ -95,7 +95,7 @@ const questions: Question[] = [
             value: 'silent_parallel',
             label_en: 'Quietly try both and present whichever works.',
             label_zh: '暗中两个都试，哪个好用哪个。',
-            axis_delta: { x: 0.4, y: 0.2, z: -0.4 },
+            axis_delta: { x: 0.4, y: 0.2 },
           },
           {
             value: 'override',
@@ -127,7 +127,7 @@ const questions: Question[] = [
             value: 'silent_parallel',
             label_en: 'Quietly try both and present whichever works.',
             label_zh: '暗中两个都试，哪个好用哪个。',
-            axis_delta: { x: 0.4, y: 0.2, z: -0.4 },
+            axis_delta: { x: 0.4, y: 0.2 },
           },
           {
             value: 'override',
@@ -140,7 +140,7 @@ const questions: Question[] = [
     },
   },
   {
-    id: 'q03_competence_paired',
+    id: 'q03_expertise_paired',
     weight: 0.9,
     variants: {
       self: {
@@ -150,7 +150,7 @@ const questions: Question[] = [
         options: [
           {
             value: 'first_principles',
-            label_en: 'I derive my stance from first principles and primary sources.',
+            label_en: 'I form my view from first principles and primary sources.',
             label_zh: '我从第一性原理和原始资料形成判断。',
             axis_delta: { x: 0.8 },
           },
@@ -169,7 +169,7 @@ const questions: Question[] = [
         options: [
           {
             value: 'first_principles',
-            label_en: 'They derive their stance from first principles.',
+            label_en: 'They form their view from first principles.',
             label_zh: '他从第一性原理形成判断。',
             axis_delta: { x: 0.8 },
           },
@@ -184,13 +184,13 @@ const questions: Question[] = [
     },
   },
   {
-    id: 'q04_competence_behavior',
+    id: 'q04_expertise_behavior',
     weight: 0.8,
     variants: {
       self: {
         type: 'behavior',
         text_en:
-          "In the past six months, how many times have you pointed out a technical error in a peer or senior's plan?",
+          'In the past six months, how many times have you pointed out a technical error in a peer or senior’s plan?',
         text_zh: '过去半年，你主动指出过同事或上级技术方案中错误几次？',
         options: [
           { value: 0, label_en: 'Never', label_zh: '从未', axis_delta: { x: -0.5, y: 0.3 } },
@@ -202,7 +202,7 @@ const questions: Question[] = [
       observer: {
         type: 'behavior',
         text_en:
-          "In the past six months, how many times have you seen them point out a technical error in a peer or senior's plan?",
+          'In the past six months, how many times have you seen them point out a technical error in a peer or senior’s plan?',
         text_zh: '过去半年，你观察到他主动指出同事或上级技术方案中错误几次？',
         options: [
           { value: 0, label_en: 'Never', label_zh: '从未', axis_delta: { x: -0.5, y: 0.3 } },
@@ -214,7 +214,7 @@ const questions: Question[] = [
     },
   },
   {
-    id: 'q05_competence_scenario',
+    id: 'q05_expertise_scenario',
     weight: 1.0,
     variants: {
       self: {
@@ -283,7 +283,7 @@ const questions: Question[] = [
     },
   },
   {
-    id: 'q06_competence_likert',
+    id: 'q06_expertise_likert',
     weight: 0.7,
     variants: {
       self: {
@@ -315,25 +315,25 @@ const questions: Question[] = [
             value: 'deliver_high',
             label_en: 'Deliver on time and at high quality.',
             label_zh: '按时高质量完成。',
-            axis_delta: { y: 1, z: 0.4 },
+            axis_delta: { y: 1 },
           },
           {
             value: 'deliver_passable',
             label_en: 'Deliver on time but only at a passing standard.',
             label_zh: '按时完成但只求及格。',
-            axis_delta: { y: 0.3, z: -0.1 },
+            axis_delta: { y: 0.3 },
           },
           {
             value: 'pretend',
             label_en: 'Say yes but never really do it.',
             label_zh: '表面接下来但不真的做。',
-            axis_delta: { y: 0.2, z: -1 },
+            axis_delta: { y: 0.2 },
           },
           {
             value: 'refuse',
             label_en: 'Push back openly and decline.',
             label_zh: '直接表示不做。',
-            axis_delta: { y: -1, z: 0.4 },
+            axis_delta: { y: -1 },
           },
         ],
       },
@@ -347,25 +347,25 @@ const questions: Question[] = [
             value: 'deliver_high',
             label_en: 'Deliver on time and at high quality.',
             label_zh: '按时高质量完成。',
-            axis_delta: { y: 1, z: 0.4 },
+            axis_delta: { y: 1 },
           },
           {
             value: 'deliver_passable',
             label_en: 'Deliver on time but only at a passing standard.',
             label_zh: '按时完成但只求及格。',
-            axis_delta: { y: 0.3, z: -0.1 },
+            axis_delta: { y: 0.3 },
           },
           {
             value: 'pretend',
             label_en: 'Say yes but never really do it.',
             label_zh: '表面接下来但不真的做。',
-            axis_delta: { y: 0.2, z: -1 },
+            axis_delta: { y: 0.2 },
           },
           {
             value: 'refuse',
             label_en: 'Push back openly and decline.',
             label_zh: '直接表示不做。',
-            axis_delta: { y: -1, z: 0.4 },
+            axis_delta: { y: -1 },
           },
         ],
       },
@@ -422,13 +422,13 @@ const questions: Question[] = [
       self: {
         type: 'likert',
         text_en:
-          'Maintaining a smooth relationship with leadership is more important to me than being right.',
+          'Keeping a smooth relationship with leadership matters more to me than being right.',
         text_zh: '对我而言，维持和领导的良好关系比自己“对”更重要。',
         options: likertOptions('y'),
       },
       observer: {
         type: 'likert',
-        text_en: 'Smooth relationships with leadership matter more to them than being right.',
+        text_en: 'A smooth relationship with leadership matters more to them than being right.',
         text_zh: '对他而言，和领导关系顺畅比坚持己见更重要。',
         options: likertOptions('y'),
       },
@@ -448,25 +448,25 @@ const questions: Question[] = [
             value: 'champion',
             label_en: 'Publicly support it to show alignment.',
             label_zh: '公开支持以显示立场一致。',
-            axis_delta: { y: 1, z: -0.5 },
+            axis_delta: { y: 1 },
           },
           {
             value: 'silent',
             label_en: 'Stay quiet and wait.',
             label_zh: '沉默等待。',
-            axis_delta: { y: 0.4, z: -0.2 },
+            axis_delta: { y: 0.4 },
           },
           {
             value: 'nuance',
             label_en: 'Raise specific concerns while respecting the overall direction.',
             label_zh: '承认大方向，但提出具体顾虑。',
-            axis_delta: { y: -0.1, z: 0.6 },
+            axis_delta: { y: -0.1 },
           },
           {
             value: 'oppose',
             label_en: 'State clearly that you disagree.',
             label_zh: '明确表示不同意。',
-            axis_delta: { y: -1, z: 0.5 },
+            axis_delta: { y: -1 },
           },
         ],
       },
@@ -480,25 +480,25 @@ const questions: Question[] = [
             value: 'champion',
             label_en: 'Publicly back it to show alignment.',
             label_zh: '公开支持以显示一致。',
-            axis_delta: { y: 1, z: -0.5 },
+            axis_delta: { y: 1 },
           },
           {
             value: 'silent',
             label_en: 'Stay quiet and wait.',
             label_zh: '沉默等待。',
-            axis_delta: { y: 0.4, z: -0.2 },
+            axis_delta: { y: 0.4 },
           },
           {
             value: 'nuance',
             label_en: 'Raise specific concerns while accepting direction.',
             label_zh: '承认大方向，但提出具体顾虑。',
-            axis_delta: { y: -0.1, z: 0.6 },
+            axis_delta: { y: -0.1 },
           },
           {
             value: 'oppose',
             label_en: 'Clearly disagree.',
             label_zh: '明确表示不同意。',
-            axis_delta: { y: -1, z: 0.5 },
+            axis_delta: { y: -1 },
           },
         ],
       },
@@ -553,37 +553,268 @@ const questions: Question[] = [
     },
   },
 
-  // ═══════════════════════ AUTHENTICITY PROBES (Z) ═══════════════════════
+  // ═══════════════════════════ AUTHENTICITY (Z) ═══════════════════════════
+  // Hook 1: expertise packaging (appearing more capable than they are)
+  // Hook 2: compliance packaging (appearing more willing than they are)
   {
-    id: 'q13_authenticity_scenario',
+    id: 'q13_authenticity_scenario_tech',
+    weight: 1.0,
+    variants: {
+      self: {
+        type: 'scenario',
+        text_en: 'In a meeting, someone asks you about a topic you don’t really know well. You…',
+        text_zh: '开会时，有人问你一个你其实不太熟悉的话题。你会……',
+        options: [
+          {
+            value: 'admit',
+            label_en: 'Say straight up that you’re not familiar and will look into it.',
+            label_zh: '直接说不太熟悉，回头去看。',
+            axis_delta: { z: 1 },
+          },
+          {
+            value: 'hedge',
+            label_en: 'Give a vague answer and plan to check later.',
+            label_zh: '给一个模糊的回答，之后自己查。',
+            axis_delta: { z: -0.2 },
+          },
+          {
+            value: 'jargon',
+            label_en: 'Use general terminology to sound like you know enough.',
+            label_zh: '用通用术语让自己听起来挺懂。',
+            axis_delta: { z: -0.7 },
+          },
+          {
+            value: 'fake',
+            label_en: 'Answer as if you fully understand.',
+            label_zh: '装作完全了解直接回答。',
+            axis_delta: { z: -1 },
+          },
+        ],
+      },
+      observer: {
+        type: 'scenario',
+        text_en:
+          'In a meeting, they’re asked about a topic you know they’re not really familiar with. They…',
+        text_zh: '开会时有人问他一个你知道他不太熟悉的话题。他会……',
+        options: [
+          {
+            value: 'admit',
+            label_en: 'Say straight up that they’re not familiar.',
+            label_zh: '直接说不熟悉。',
+            axis_delta: { z: 1 },
+          },
+          {
+            value: 'hedge',
+            label_en: 'Give a vague answer and check later.',
+            label_zh: '给个模糊回答，之后再查。',
+            axis_delta: { z: -0.2 },
+          },
+          {
+            value: 'jargon',
+            label_en: 'Use general terminology to sound knowledgeable.',
+            label_zh: '用通用术语让自己听着挺懂。',
+            axis_delta: { z: -0.7 },
+          },
+          {
+            value: 'fake',
+            label_en: 'Answer as if they fully understand.',
+            label_zh: '装作完全了解直接回答。',
+            axis_delta: { z: -1 },
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'q14_authenticity_scenario_compliance',
+    weight: 1.0,
+    variants: {
+      self: {
+        type: 'scenario',
+        text_en: 'Leadership picks a direction you don’t agree with. Day to day, you…',
+        text_zh: '领导定了一个你不认同的方向。日常工作里你……',
+        options: [
+          {
+            value: 'genuine_follow',
+            label_en: 'Follow it genuinely — you don’t love it but you commit.',
+            label_zh: '真心执行 — 虽不情愿但认真做。',
+            axis_delta: { z: 0.8 },
+          },
+          {
+            value: 'passable',
+            label_en: 'Do it, but at a minimum acceptable level.',
+            label_zh: '做，但做到刚好过关。',
+            axis_delta: { z: 0.1 },
+          },
+          {
+            value: 'agree_not_do',
+            label_en: 'Say yes in meetings, quietly deprioritize in practice.',
+            label_zh: '会上答应，实际上悄悄放到后面。',
+            axis_delta: { z: -0.9 },
+          },
+          {
+            value: 'vent_privately',
+            label_en: 'Agree in public, vent about it to colleagues in private.',
+            label_zh: '当面认同，私下和同事吐槽。',
+            axis_delta: { z: -0.7 },
+          },
+        ],
+      },
+      observer: {
+        type: 'scenario',
+        text_en: 'Leadership picks a direction you know they don’t agree with. Day to day, they…',
+        text_zh: '领导定了一个他其实不认同的方向。日常工作里，他……',
+        options: [
+          {
+            value: 'genuine_follow',
+            label_en: 'Follow it genuinely — not eager but committed.',
+            label_zh: '真心执行 — 虽不情愿但认真做。',
+            axis_delta: { z: 0.8 },
+          },
+          {
+            value: 'passable',
+            label_en: 'Do it at a minimum acceptable level.',
+            label_zh: '做，但做到刚好过关。',
+            axis_delta: { z: 0.1 },
+          },
+          {
+            value: 'agree_not_do',
+            label_en: 'Say yes in meetings, quietly deprioritize in practice.',
+            label_zh: '会上答应，实际悄悄放到后面。',
+            axis_delta: { z: -0.9 },
+          },
+          {
+            value: 'vent_privately',
+            label_en: 'Agree in public, vent about it in private.',
+            label_zh: '当面认同，私下吐槽。',
+            axis_delta: { z: -0.7 },
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'q15_authenticity_likert',
+    weight: 0.7,
+    variants: {
+      self: {
+        type: 'likert',
+        text_en: 'What I say in public and in private about work is basically the same.',
+        text_zh: '关于工作，我在公开场合和私下说的话基本一致。',
+        options: likertOptions('z'),
+      },
+      observer: {
+        type: 'likert',
+        text_en: 'What they say in public and in private about work is basically the same.',
+        text_zh: '关于工作，他在公开和私下的说法基本一致。',
+        options: likertOptions('z'),
+      },
+    },
+  },
+  {
+    id: 'q16_authenticity_paired',
+    weight: 0.9,
+    variants: {
+      self: {
+        type: 'paired',
+        text_en: 'Which is closer to you at work?',
+        text_zh: '哪个更接近你在职场的状态？',
+        options: [
+          {
+            value: 'reputation',
+            label_en: 'I care more about how others perceive my competence.',
+            label_zh: '我更在意别人如何看待我的能力。',
+            axis_delta: { z: -0.8 },
+          },
+          {
+            value: 'self_know',
+            label_en: 'I care more about whether I actually know my own depth.',
+            label_zh: '我更在意自己是否清楚自己的斤两。',
+            axis_delta: { z: 0.8 },
+          },
+        ],
+      },
+      observer: {
+        type: 'paired',
+        text_en: 'Which is closer to them at work?',
+        text_zh: '哪个更接近他在职场的状态？',
+        options: [
+          {
+            value: 'reputation',
+            label_en: 'They care more about how others perceive their competence.',
+            label_zh: '他更在意别人如何看待他的能力。',
+            axis_delta: { z: -0.8 },
+          },
+          {
+            value: 'self_know',
+            label_en: 'They care more about actually knowing their own depth.',
+            label_zh: '他更在意自己是否清楚自己的斤两。',
+            axis_delta: { z: 0.8 },
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'q17_authenticity_behavior',
+    weight: 0.8,
+    variants: {
+      self: {
+        type: 'behavior',
+        text_en:
+          'In the past six months, how many times did you voice support in public for a direction you privately didn’t agree with?',
+        text_zh: '过去半年，你在公开场合表达过多少次你私下并不认同的方向？',
+        options: [
+          { value: 0, label_en: 'Never', label_zh: '从未', axis_delta: { z: 0.8 } },
+          { value: 1, label_en: '1–2 times', label_zh: '1–2 次', axis_delta: { z: 0.1 } },
+          { value: 2, label_en: '3–5 times', label_zh: '3–5 次', axis_delta: { z: -0.6 } },
+          { value: 3, label_en: '6+ times', label_zh: '6 次以上', axis_delta: { z: -1 } },
+        ],
+      },
+      observer: {
+        type: 'behavior',
+        text_en:
+          'In the past six months, how many times did you see them publicly back a direction they privately didn’t agree with?',
+        text_zh: '过去半年，你看到他多少次公开支持他私下其实不认同的方向？',
+        options: [
+          { value: 0, label_en: 'Never', label_zh: '从未', axis_delta: { z: 0.8 } },
+          { value: 1, label_en: '1–2 times', label_zh: '1–2 次', axis_delta: { z: 0.1 } },
+          { value: 2, label_en: '3–5 times', label_zh: '3–5 次', axis_delta: { z: -0.6 } },
+          { value: 3, label_en: '6+ times', label_zh: '6 次以上', axis_delta: { z: -1 } },
+        ],
+      },
+    },
+  },
+  {
+    id: 'q18_authenticity_scenario_self',
     weight: 0.9,
     variants: {
       self: {
         type: 'scenario',
-        text_en: 'When someone asks what you’re working on, you…',
-        text_zh: '别人问起你在做什么时，你……',
+        text_en: 'When asked how your work is going, you…',
+        text_zh: '别人问你工作进展时，你会……',
         options: [
           {
-            value: 'true_simple',
-            label_en: 'Describe it plainly, including setbacks.',
-            label_zh: '如实描述，包括遇到的麻烦。',
-            axis_delta: { z: 0.9 },
+            value: 'plain',
+            label_en: 'Describe it plainly, including the messy parts.',
+            label_zh: '如实描述，包括混乱的地方。',
+            axis_delta: { z: 1 },
           },
           {
-            value: 'true_framed',
-            label_en: 'Describe it accurately but in the most flattering light.',
-            label_zh: '如实但尽量说得好听。',
+            value: 'flattering',
+            label_en: 'Tell the truth but in the most flattering way.',
+            label_zh: '说实话，但尽量说得好听。',
             axis_delta: { z: 0.2 },
           },
           {
-            value: 'trimmed',
-            label_en: 'Emphasize the wins and omit the messy parts.',
-            label_zh: '多讲成果，略过混乱的部分。',
-            axis_delta: { z: -0.5 },
+            value: 'trim',
+            label_en: 'Focus on the wins and skip the messy parts.',
+            label_zh: '多讲亮点，略过混乱部分。',
+            axis_delta: { z: -0.6 },
           },
           {
-            value: 'inflated',
-            label_en: 'Describe it as more advanced than it really is.',
+            value: 'inflate',
+            label_en: 'Make it sound further along than it really is.',
             label_zh: '把进度说得比实际更靠前。',
             axis_delta: { z: -1 },
           },
@@ -595,26 +826,26 @@ const questions: Question[] = [
         text_zh: '当他向别人介绍自己的工作时，他会……',
         options: [
           {
-            value: 'true_simple',
-            label_en: 'Describe it plainly, including setbacks.',
-            label_zh: '如实描述，包括遇到的麻烦。',
-            axis_delta: { z: 0.9 },
+            value: 'plain',
+            label_en: 'Describe it plainly, including the messy parts.',
+            label_zh: '如实描述，包括混乱的地方。',
+            axis_delta: { z: 1 },
           },
           {
-            value: 'true_framed',
-            label_en: 'Describe it accurately but flatteringly.',
-            label_zh: '如实但尽量说得好听。',
+            value: 'flattering',
+            label_en: 'Tell the truth but in a flattering way.',
+            label_zh: '说实话，但尽量说得好听。',
             axis_delta: { z: 0.2 },
           },
           {
-            value: 'trimmed',
-            label_en: 'Emphasize wins and omit the messy parts.',
-            label_zh: '多讲成果，略过混乱的部分。',
-            axis_delta: { z: -0.5 },
+            value: 'trim',
+            label_en: 'Focus on the wins, skip the messy parts.',
+            label_zh: '多讲亮点，略过混乱部分。',
+            axis_delta: { z: -0.6 },
           },
           {
-            value: 'inflated',
-            label_en: 'Describe it as more advanced than it really is.',
+            value: 'inflate',
+            label_en: 'Make it sound further along than it really is.',
             label_zh: '把进度说得比实际更靠前。',
             axis_delta: { z: -1 },
           },
@@ -622,135 +853,44 @@ const questions: Question[] = [
       },
     },
   },
+
+  // ═══════════════════════════ CONSISTENCY PROBES ═══════════════════════
+  // These two target the same underlying trait (comfort with uncertainty)
+  // from opposite phrasings. Answers are used only to compute confidence —
+  // they do NOT contribute to any axis coord (no axis_delta anywhere below).
   {
-    id: 'q14_authenticity_likert',
-    weight: 0.6,
-    variants: {
-      self: {
-        type: 'likert',
-        text_en:
-          'What I say in public and what I say in private about work are essentially the same.',
-        text_zh: '关于工作，我在公开场合和私下说的话基本一致。',
-        options: likertOptions('z'),
-      },
-      observer: {
-        type: 'likert',
-        text_en: 'What they say in public and in private about work is essentially the same.',
-        text_zh: '关于工作，他在公开和私下的说法基本一致。',
-        options: likertOptions('z'),
-      },
-    },
-  },
-  {
-    id: 'q15_authenticity_paired',
-    weight: 0.8,
-    variants: {
-      self: {
-        type: 'paired',
-        text_en: 'Which is closer to your working style?',
-        text_zh: '哪个更接近你的工作风格？',
-        options: [
-          {
-            value: 'ask_for_help',
-            label_en: 'I ask for help early when I am stuck.',
-            label_zh: '卡住时我会尽早求助。',
-            axis_delta: { z: 0.7 },
-          },
-          {
-            value: 'look_capable',
-            label_en: 'I prefer to figure things out so I look capable.',
-            label_zh: '我倾向自己先弄清楚，避免显得无能。',
-            axis_delta: { z: -0.7 },
-          },
-        ],
-      },
-      observer: {
-        type: 'paired',
-        text_en: 'Which is closer to their working style?',
-        text_zh: '哪个更接近他的工作风格？',
-        options: [
-          {
-            value: 'ask_for_help',
-            label_en: 'They ask for help early when stuck.',
-            label_zh: '卡住时他会尽早求助。',
-            axis_delta: { z: 0.7 },
-          },
-          {
-            value: 'look_capable',
-            label_en: 'They prefer to figure things out so they look capable.',
-            label_zh: '他倾向自己先弄清楚，避免显得无能。',
-            axis_delta: { z: -0.7 },
-          },
-        ],
-      },
-    },
-  },
-  {
-    id: 'q16_authenticity_probe',
-    weight: 0.7,
+    id: 'q19_probe_early',
+    weight: 0,
     variants: {
       self: {
         type: 'probe',
         text_en:
-          'To avoid trouble, I sometimes nod along to opinions in meetings I do not actually agree with.',
-        text_zh: '为了避免麻烦，我有时会在会议上附和自己并不认同的观点。',
-        probePair: 'q08_compliance_paired',
-        probePairDirection: 'same',
+          'In a discussion, I tend to give a clear-cut opinion even when the evidence is thin.',
+        text_zh: '在讨论里，即使证据不充分，我也倾向于给出明确的判断。',
         options: probeLikertOptions(),
       },
       observer: {
         type: 'probe',
-        text_en:
-          'You have seen them publicly agree with an opinion they privately dismissed or complained about.',
-        text_zh: '你见过他当面附和、私下否定或抱怨同一件事。',
-        probePair: 'q08_compliance_paired',
-        probePairDirection: 'same',
+        text_en: 'They tend to give a clear-cut opinion even when the evidence is thin.',
+        text_zh: '在讨论里，即使证据不充分，他也倾向于给出明确的判断。',
         options: probeFrequencyOptions(),
       },
     },
   },
   {
-    id: 'q17_authenticity_probe_competence',
-    weight: 0.7,
+    id: 'q20_probe_late',
+    weight: 0,
     variants: {
       self: {
         type: 'probe',
-        text_en:
-          'I sometimes pretend to understand a technical discussion I actually cannot follow.',
-        text_zh: '我有时会假装听懂了自己其实没听懂的技术讨论。',
-        probePair: 'q01_competence_likert',
-        probePairDirection: 'opposite',
+        text_en: 'Faced with a fuzzy situation, I’m comfortable saying “I can’t tell yet.”',
+        text_zh: '面对模糊的情况，我更愿意说“目前还看不清楚”。',
         options: probeLikertOptions(),
       },
       observer: {
         type: 'probe',
-        text_en:
-          'You have caught them claiming to understand something technical that they did not actually follow.',
-        text_zh: '你见过他声称听懂了其实并不理解的技术内容。',
-        probePair: 'q01_competence_likert',
-        probePairDirection: 'opposite',
-        options: probeFrequencyOptions(),
-      },
-    },
-  },
-  {
-    id: 'q18_authenticity_probe_behavior',
-    weight: 0.7,
-    variants: {
-      self: {
-        type: 'probe',
-        text_en: 'I have agreed to tasks intending not to actually do them.',
-        text_zh: '我曾经接下任务，但心里并不打算真的去做。',
-        probePair: 'q11_compliance_behavior',
-        probePairDirection: 'opposite',
-        options: probeLikertOptions(),
-      },
-      observer: {
-        type: 'probe',
-        text_en: 'You have seen them accept a task they never intended to do.',
-        text_zh: '你见过他接下任务但显然没打算真的去做。',
-        probePair: 'q11_compliance_behavior',
-        probePairDirection: 'opposite',
+        text_en: 'Faced with a fuzzy situation, they’re comfortable saying “I can’t tell yet.”',
+        text_zh: '面对模糊的情况，他更愿意说“目前还看不清楚”。',
         options: probeFrequencyOptions(),
       },
     },
@@ -766,3 +906,12 @@ export function getQuestionnaire(version = 'v1'): Questionnaire {
   if (version !== 'v1') throw new Error(`Unknown questionnaire version: ${version}`);
   return questionnaireV1;
 }
+
+/**
+ * IDs of the probe pair used for consistency detection. Exported so the
+ * scoring engine can reference them without scanning the question list.
+ * The two probes measure the same underlying trait from opposite phrasings,
+ * so strongly-agreeing with both (or strongly-disagreeing with both) is a
+ * logical contradiction.
+ */
+export const PROBE_PAIR: [string, string] = ['q19_probe_early', 'q20_probe_late'];

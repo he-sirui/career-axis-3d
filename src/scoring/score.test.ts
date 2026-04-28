@@ -6,63 +6,70 @@ import { scoreAnswers } from './score';
 type Answers = Record<string, OptionValue>;
 
 /**
- * Balanced answer set — picks middling options across every question so the
- * engine should settle near the origin. Individual tests override specific
- * keys to produce directional patterns.
+ * A balanced, coverage-complete answer set — picks a mid-or-mixed option for
+ * every question. Individual tests override specific keys to push coords
+ * along one axis. Probe pair (q19/q20) is left consistent so confidence is
+ * not penalised by default.
  */
 const allNeutral: Answers = {
-  q01_competence_likert: 0,
-  q02_competence_scenario: 'silent_parallel',
-  q03_competence_paired: 'first_principles',
-  q04_competence_behavior: 1,
-  q05_competence_scenario: 'ask_privately',
-  q06_competence_likert: 0,
-
+  // Expertise (X)
+  q01_expertise_likert: 0,
+  q02_expertise_scenario: 'silent_parallel',
+  q03_expertise_paired: 'first_principles',
+  q04_expertise_behavior: 1,
+  q05_expertise_scenario: 'ask_privately',
+  q06_expertise_likert: 0,
+  // Compliance (Y)
   q07_compliance_scenario: 'deliver_passable',
   q08_compliance_paired: 'express',
   q09_compliance_likert: 0,
   q10_compliance_scenario: 'nuance',
   q11_compliance_behavior: 1,
   q12_compliance_likert: 0,
-
-  q13_authenticity_scenario: 'true_framed',
-  q14_authenticity_likert: 0,
-  q15_authenticity_paired: 'ask_for_help',
-  q16_authenticity_probe: 0,
-  q17_authenticity_probe_competence: 0,
-  q18_authenticity_probe_behavior: 0,
+  // Authenticity (Z)
+  q13_authenticity_scenario_tech: 'hedge',
+  q14_authenticity_scenario_compliance: 'passable',
+  q15_authenticity_likert: 0,
+  q16_authenticity_paired: 'self_know',
+  q17_authenticity_behavior: 1,
+  q18_authenticity_scenario_self: 'flattering',
+  // Consistency probes — opposite sides = consistent
+  q19_probe_early: -1,
+  q20_probe_late: 1,
 };
 
-describe('scoreAnswers - extremes (self)', () => {
-  it('pins x positive when all competence answers push toward technical', () => {
+describe('scoreAnswers - X (expertise) axis', () => {
+  it('pins x positive when expertise answers all push towards expert', () => {
     const answers: Answers = {
       ...allNeutral,
-      q01_competence_likert: 2,
-      q02_competence_scenario: 'propose',
-      q03_competence_paired: 'first_principles',
-      q04_competence_behavior: 3,
-      q05_competence_scenario: 'test_yourself',
-      q06_competence_likert: 2,
+      q01_expertise_likert: 2,
+      q02_expertise_scenario: 'propose',
+      q03_expertise_paired: 'first_principles',
+      q04_expertise_behavior: 3,
+      q05_expertise_scenario: 'test_yourself',
+      q06_expertise_likert: 2,
     };
     const { coords } = scoreAnswers(questionnaireV1, answers, 'self');
     expect(coords.x).toBeGreaterThan(0.5);
   });
 
-  it('pins x negative when all competence answers push away from technical', () => {
+  it('pins x negative when expertise answers push towards outsider', () => {
     const answers: Answers = {
       ...allNeutral,
-      q01_competence_likert: -2,
-      q02_competence_scenario: 'defer',
-      q03_competence_paired: 'consensus',
-      q04_competence_behavior: 0,
-      q05_competence_scenario: 'accept',
-      q06_competence_likert: -2,
+      q01_expertise_likert: -2,
+      q02_expertise_scenario: 'defer',
+      q03_expertise_paired: 'consensus',
+      q04_expertise_behavior: 0,
+      q05_expertise_scenario: 'accept',
+      q06_expertise_likert: -2,
     };
     const { coords } = scoreAnswers(questionnaireV1, answers, 'self');
     expect(coords.x).toBeLessThan(-0.3);
   });
+});
 
-  it('pins y high when compliance answers consistently yield', () => {
+describe('scoreAnswers - Y (compliance) axis', () => {
+  it('pins y high when answers consistently conform', () => {
     const answers: Answers = {
       ...allNeutral,
       q07_compliance_scenario: 'deliver_high',
@@ -76,7 +83,7 @@ describe('scoreAnswers - extremes (self)', () => {
     expect(coords.y).toBeGreaterThan(0.5);
   });
 
-  it('pins y low when compliance answers push back', () => {
+  it('pins y low when answers push back against authority', () => {
     const answers: Answers = {
       ...allNeutral,
       q07_compliance_scenario: 'refuse',
@@ -91,97 +98,99 @@ describe('scoreAnswers - extremes (self)', () => {
   });
 });
 
-describe('scoreAnswers - neutral input', () => {
-  it('returns coords near 0 for balanced answers', () => {
-    const { coords, confidence } = scoreAnswers(questionnaireV1, allNeutral, 'self');
-    expect(Math.abs(coords.x)).toBeLessThan(0.35);
-    expect(Math.abs(coords.y)).toBeLessThan(0.35);
-    expect(confidence).toBeGreaterThan(0);
-    expect(confidence).toBeLessThan(1);
+describe('scoreAnswers - Z (authenticity) axis', () => {
+  it('pins z high (authentic) when every Z question picks the authentic option', () => {
+    const authentic: Answers = {
+      ...allNeutral,
+      q13_authenticity_scenario_tech: 'admit',
+      q14_authenticity_scenario_compliance: 'genuine_follow',
+      q15_authenticity_likert: 2,
+      q16_authenticity_paired: 'self_know',
+      q17_authenticity_behavior: 0,
+      q18_authenticity_scenario_self: 'plain',
+    };
+    const { coords } = scoreAnswers(questionnaireV1, authentic, 'self');
+    expect(coords.z).toBeGreaterThan(0.5);
   });
 
-  it('lowers confidence when coverage is low', () => {
-    const partial: Answers = { q01_competence_likert: 1 };
-    const { confidence } = scoreAnswers(questionnaireV1, partial, 'self');
-    const { confidence: fullConfidence } = scoreAnswers(questionnaireV1, allNeutral, 'self');
-    expect(confidence).toBeLessThan(fullConfidence);
+  it('pins z low (performative) when every Z question picks the performative option', () => {
+    const performative: Answers = {
+      ...allNeutral,
+      q13_authenticity_scenario_tech: 'fake',
+      q14_authenticity_scenario_compliance: 'agree_not_do',
+      q15_authenticity_likert: -2,
+      q16_authenticity_paired: 'reputation',
+      q17_authenticity_behavior: 3,
+      q18_authenticity_scenario_self: 'inflate',
+    };
+    const { coords } = scoreAnswers(questionnaireV1, performative, 'self');
+    expect(coords.z).toBeLessThan(-0.5);
+  });
+
+  it('mixed Z answers (some authentic, some performative) land between ±0.5', () => {
+    const mixed: Answers = {
+      ...allNeutral,
+      q13_authenticity_scenario_tech: 'admit',
+      q14_authenticity_scenario_compliance: 'agree_not_do',
+      q15_authenticity_likert: 1,
+      q16_authenticity_paired: 'reputation',
+      q17_authenticity_behavior: 1,
+      q18_authenticity_scenario_self: 'trim',
+    };
+    const { coords } = scoreAnswers(questionnaireV1, mixed, 'self');
+    expect(Math.abs(coords.z)).toBeLessThan(0.5);
   });
 });
 
-describe('scoreAnswers - authenticity z-axis', () => {
-  it('detects compliance-axis probe contradiction (q08 ↔ q16)', () => {
-    // Partner q08 = avoid (high compliance), probe q16 strongly disagrees with
-    // ever nodding along → internally contradictory → low z.
-    const contradictory: Answers = {
+describe('scoreAnswers - confidence', () => {
+  it('probe contradiction lowers confidence but leaves Z unchanged', () => {
+    const consistent: Answers = { ...allNeutral };
+    const contradicting: Answers = {
       ...allNeutral,
-      q08_compliance_paired: 'avoid',
-      q16_authenticity_probe: -2,
+      q19_probe_early: 2,
+      q20_probe_late: 2, // both strongly agree with opposite-phrased statements
     };
-    const consistent: Answers = {
-      ...allNeutral,
-      q08_compliance_paired: 'avoid',
-      q16_authenticity_probe: 2, // admits the nodding → self-consistent
-    };
-    const zContra = scoreAnswers(questionnaireV1, contradictory, 'self').coords.z;
-    const zConsistent = scoreAnswers(questionnaireV1, consistent, 'self').coords.z;
-    expect(zConsistent).toBeGreaterThan(zContra);
+    const base = scoreAnswers(questionnaireV1, consistent, 'self');
+    const contra = scoreAnswers(questionnaireV1, contradicting, 'self');
+    expect(contra.confidence).toBeLessThan(base.confidence);
+    // Z coord must be identical: probes carry no axis_delta.
+    expect(contra.coords.z).toBeCloseTo(base.coords.z, 6);
   });
 
-  it('detects competence-axis probe contradiction (q01 ↔ q17)', () => {
-    // Partner q01 = strongly agree "I can judge independently".
-    // Probe q17 = strongly agree "I pretend to understand things I don't".
-    // Opposite direction: these contradict.
-    const contradictory: Answers = {
-      ...allNeutral,
-      q01_competence_likert: 2,
-      q17_authenticity_probe_competence: 2,
-    };
-    const consistent: Answers = {
-      ...allNeutral,
-      q01_competence_likert: 2,
-      q17_authenticity_probe_competence: -2, // claims competent AND denies faking → consistent
-    };
-    const zContra = scoreAnswers(questionnaireV1, contradictory, 'self').coords.z;
-    const zConsistent = scoreAnswers(questionnaireV1, consistent, 'self').coords.z;
-    expect(zConsistent).toBeGreaterThan(zContra);
+  it('low coverage lowers confidence', () => {
+    const partial: Answers = { q01_expertise_likert: 1 };
+    const { confidence: full } = scoreAnswers(questionnaireV1, allNeutral, 'self');
+    const { confidence: partialConf } = scoreAnswers(questionnaireV1, partial, 'self');
+    expect(partialConf).toBeLessThan(full);
   });
 
-  it('penalizes social-desirability heavy responses on Likert', () => {
-    const allExtremes: Answers = {
-      ...allNeutral,
-      q01_competence_likert: 2,
-      q06_competence_likert: 2,
-      q09_competence_likert: 2 as never, // guard not needed; test compiles regardless
-      q09_compliance_likert: 2,
-      q12_compliance_likert: 2,
-      q14_authenticity_likert: 2,
-    };
-    const moderated: Answers = {
-      ...allExtremes,
-      q01_competence_likert: 1,
-      q09_compliance_likert: 0,
-    };
-    const zHigh = scoreAnswers(questionnaireV1, allExtremes, 'self').coords.z;
-    const zModerate = scoreAnswers(questionnaireV1, moderated, 'self').coords.z;
-    expect(zModerate).toBeGreaterThanOrEqual(zHigh - 0.01);
+  it('all-neutral Likert responses still report non-zero but reduced confidence', () => {
+    const allZero: Answers = { ...allNeutral };
+    for (const k of Object.keys(allZero)) {
+      if (k.endsWith('_likert')) allZero[k] = 0;
+    }
+    const { confidence } = scoreAnswers(questionnaireV1, allZero, 'self');
+    expect(confidence).toBeGreaterThan(0);
+    expect(confidence).toBeLessThan(0.8);
   });
 });
 
 describe('scoreAnswers - alignment (self vs observer)', () => {
-  it('self and observer produce similar x/y for the same answers', () => {
+  it('self and observer produce similar coords for the same answers', () => {
     const answers: Answers = {
       ...allNeutral,
-      q01_competence_likert: 2,
-      q02_competence_scenario: 'propose',
+      q01_expertise_likert: 2,
+      q02_expertise_scenario: 'propose',
       q07_compliance_scenario: 'refuse',
       q08_compliance_paired: 'express',
-      q04_competence_behavior: 3,
-      q16_authenticity_probe: 1,
+      q04_expertise_behavior: 3,
+      q13_authenticity_scenario_tech: 'admit',
     };
     const self = scoreAnswers(questionnaireV1, answers, 'self').coords;
     const observer = scoreAnswers(questionnaireV1, answers, 'observer').coords;
     expect(Math.abs(self.x - observer.x)).toBeLessThan(0.15);
     expect(Math.abs(self.y - observer.y)).toBeLessThan(0.15);
+    expect(Math.abs(self.z - observer.z)).toBeLessThan(0.15);
   });
 });
 

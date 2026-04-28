@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Assessment } from '@/db/schema';
 import { uuid } from '@/lib/uuid';
-import { quadrantId, selfOtherAgreementZ, summarizeAll, summarizeGroup } from './aggregate';
+import { quadrantId, selfOtherAgreement, summarizeAll, summarizeGroup } from './aggregate';
 
 const NOW = Date.UTC(2026, 3, 28);
 
@@ -54,7 +54,9 @@ describe('summarizeGroup', () => {
     );
     expect(spread?.dispersion).toBeGreaterThan(0.1);
     expect(stable?.dispersion).toBeLessThan(0.01);
-    expect(spread!.coords.z).toBeLessThan(stable!.coords.z);
+    // Dispersion no longer penalises z; it is reported separately as an
+    // informational signal. z from the two groups should still be comparable.
+    expect(spread!.coords.z).toBeCloseTo(stable!.coords.z, 5);
   });
 
   it('confidence grows with sample size but saturates', () => {
@@ -95,8 +97,8 @@ describe('summarizeAll', () => {
   });
 });
 
-describe('selfOtherAgreementZ', () => {
-  it('returns higher z when self and observer agree on x/y', () => {
+describe('selfOtherAgreement', () => {
+  it('returns a higher score when self and observer agree on x/y', () => {
     const self = summarizeGroup([mk({ coords: { x: 0.5, y: 0.3, z: 0.8 } })], { now: NOW })!;
     const observerClose = summarizeGroup(
       [mk({ coords: { x: 0.45, y: 0.25, z: 0.8 }, source: 'observer' })],
@@ -106,8 +108,8 @@ describe('selfOtherAgreementZ', () => {
       [mk({ coords: { x: -0.8, y: -0.5, z: 0.8 }, source: 'observer' })],
       { now: NOW },
     )!;
-    expect(selfOtherAgreementZ(self, observerClose)).toBeGreaterThan(
-      selfOtherAgreementZ(self, observerFar),
+    expect(selfOtherAgreement(self, observerClose)).toBeGreaterThan(
+      selfOtherAgreement(self, observerFar),
     );
   });
 });

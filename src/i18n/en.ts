@@ -17,7 +17,7 @@ export type Translation = {
 export const en: Translation = {
   app: {
     title: 'Career Axis 3D',
-    tagline: 'A three-axis workplace coordinate',
+    tagline: 'Your 3D workplace coordinate',
   },
   nav: {
     home: 'Home',
@@ -26,13 +26,13 @@ export const en: Translation = {
   home: {
     heroTitle: 'Where do you stand at work?',
     heroSubtitle:
-      'A 6-minute assessment that places you on a three-dimensional workplace map: competence, compliance, and authenticity.',
-    startCta: 'Start assessment',
+      'A 6-minute assessment that places you on a three-axis map: expertise, compliance, and authenticity.',
+    startCta: 'Start',
     learnMore: 'Learn more',
     axis: {
-      competence: { label: 'Competence', positive: 'technical', negative: 'non-technical' },
-      compliance: { label: 'Compliance', positive: 'yes-man', negative: 'no-man' },
-      authenticity: { label: 'Authenticity', positive: 'genuine', negative: 'performative' },
+      competence: { label: 'Expertise', positive: 'expert', negative: 'outsider' },
+      compliance: { label: 'Compliance', positive: 'conform', negative: 'autonomous' },
+      authenticity: { label: 'Authenticity', positive: 'authentic', negative: 'performative' },
     },
   },
   common: {

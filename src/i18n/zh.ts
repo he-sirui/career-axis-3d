@@ -11,13 +11,13 @@ export const zh: Translation = {
   },
   home: {
     heroTitle: '你在职场的位置是？',
-    heroSubtitle: '一份 6 分钟的测评，把你定位在三维职场地图上：技术能力、服从倾向、真实与伪装。',
+    heroSubtitle: '一份 6 分钟的测评，把你定位在三维职场地图上：专业程度、顺从倾向、本真与扮演。',
     startCta: '开始测评',
     learnMore: '了解更多',
     axis: {
-      competence: { label: '技术', positive: '有技术', negative: '没技术' },
-      compliance: { label: '服从', positive: 'Yes Man', negative: 'No Man' },
-      authenticity: { label: '真伪', positive: '真实', negative: '伪装' },
+      competence: { label: '专业', positive: '专业', negative: '外行' },
+      compliance: { label: '顺从', positive: '顺从', negative: '独立' },
+      authenticity: { label: '本真', positive: '本真', negative: '扮演' },
     },
   },
   common: {

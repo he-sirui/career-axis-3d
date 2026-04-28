@@ -1,12 +1,10 @@
 /**
- * The 8 octants, keyed by (x-sign, y-sign, z-sign). The label and
- * description are the one-liner we surface next to a result point.
- *
- * Axis conventions (see questions.ts):
- *   x = competence  (+ = technical, − = non-technical)
- *   y = compliance  (+ = yes-man,   − = no-man)
- *   z = authenticity(+ = genuine,   − = performative)
+ * 8 类型标签。基于三轴：
+ *   X = 专业 (+) / 外行 (−)
+ *   Y = 顺从 (+) / 独立 (−)
+ *   Z = 本真 (+) / 扮演 (−)
  */
+
 export interface Octant {
   id: string;
   label_en: string;
@@ -18,59 +16,59 @@ export interface Octant {
 export const octants: Octant[] = [
   {
     id: '+++',
-    label_en: 'The Loyal Expert',
-    label_zh: '忠诚专家',
-    description_en: 'Technical, cooperative, and genuinely engaged.',
-    description_zh: '有技术、顺应上级、且真实表达。',
+    label_en: 'Workhorse',
+    label_zh: '老黄牛',
+    description_en: 'Real skill, plays ball, no pretense.',
+    description_zh: '有真本事，配合大局，不装。',
   },
   {
     id: '++-',
-    label_en: 'The Technical Courtier',
-    label_zh: '技术应酬型',
-    description_en: 'Technical and compliant, but performing a role.',
-    description_zh: '有技术，表面服从，但在扮演角色。',
+    label_en: 'Elite Performer',
+    label_zh: '精英表演家',
+    description_en: 'Truly capable, compliant — and performing every moment of it.',
+    description_zh: '有真本事、配合公司，但每一步都在演。',
   },
   {
     id: '+-+',
-    label_en: 'The Principled Skeptic',
-    label_zh: '原则怀疑者',
-    description_en: 'Technical and independent; calls it as they see it.',
-    description_zh: '有技术、独立判断，有一说一。',
+    label_en: 'Hardcore Rebel',
+    label_zh: '硬核刺头',
+    description_en: 'Real skill, calls it as they see it — even when it hurts.',
+    description_zh: '有本事、敢顶、有一说一。',
   },
   {
     id: '+--',
-    label_en: 'The Hidden Dissident',
-    label_zh: '伪装不服者',
-    description_en: 'Technical and non-compliant, but conceals it.',
-    description_zh: '有技术、内心不服，但表面掩饰。',
+    label_en: 'Closet Schemer',
+    label_zh: '阴谋技术宅',
+    description_en: 'Competent, privately dissenting, quietly working their own angle.',
+    description_zh: '有本事、心里不服、暗中使劲。',
   },
   {
     id: '-++',
-    label_en: 'The Earnest Apprentice',
-    label_zh: '诚恳学徒',
-    description_en: 'Less technical, compliant, and sincere about it.',
-    description_zh: '技术一般、服从上级，坦诚承认。',
+    label_en: 'Earnest Apprentice',
+    label_zh: '老实学徒',
+    description_en: 'Still learning, cooperative, and upfront about both.',
+    description_zh: '还在学、肯配合、不懂就承认。',
   },
   {
     id: '-+-',
-    label_en: 'The Bluffing Climber',
-    label_zh: '吹嘘上位者',
-    description_en: 'Less technical but compliant and strategically performative.',
-    description_zh: '技术一般、服从上级，靠包装上升。',
+    label_en: 'Spin Doctor',
+    label_zh: '吹水精',
+    description_en: 'Not much under the hood, very compliant, very performative.',
+    description_zh: '没啥干货、嘴上配合、极会包装。',
   },
   {
     id: '--+',
-    label_en: 'The Outspoken Generalist',
-    label_zh: '直率杂家',
-    description_en: 'Less technical, non-compliant, and genuinely so.',
-    description_zh: '技术一般、不服从，且真实表达。',
+    label_en: 'Blunt Outsider',
+    label_zh: '耿直门外汉',
+    description_en: 'Not the expert, not the follower, and not pretending either.',
+    description_zh: '不懂也不服，但有一说一。',
   },
   {
     id: '---',
-    label_en: 'The Covert Disruptor',
-    label_zh: '暗中搞事者',
-    description_en: 'Less technical, non-compliant, and hiding both.',
-    description_zh: '技术一般、不服从，还隐藏一切。',
+    label_en: 'Office Pot-stirrer',
+    label_zh: '搅屎棍',
+    description_en: 'Low skill, low compliance, high pretense — pick your battles.',
+    description_zh: '不懂、不服、还爱搞事，请小心。',
   },
 ];
 

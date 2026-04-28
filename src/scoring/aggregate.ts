@@ -1,7 +1,6 @@
 import type { Assessment, Coords, SubjectSummary } from '@/db/schema';
 
 const HALF_LIFE_DAYS = 180;
-const DISPERSION_ALPHA = 0.3;
 
 function clamp11(x: number): number {
   if (x < -1) return -1;
@@ -41,13 +40,15 @@ export interface SummarizeOptions {
  * measurements share the same (subjectId, source).
  *
  *   weight_i   = confidence_i * exp(-days_i / HALF_LIFE_DAYS)
- *   coords     = Σ(w_i * coords_i) / Σ(w_i)
- *   dispersion = RMS per-axis std-dev normalized to [0, 1]
- *   confidence = tanh(n/5) * mean(confidence_i) — more measurements → more
- *                confident (saturating).
+ *   coords     = Σ(w_i * coords_i) / Σ(w_i)       ← all three axes treated
+ *                                                    equally; no Z penalty
+ *   dispersion = RMS per-axis std-dev normalized to [0, 1]    (informational)
+ *   confidence = tanh(n/5) * mean(confidence_i)   (saturating with n)
  *
- * A non-trivial dispersion reduces the final z so a volatile profile cannot
- * claim high authenticity.
+ * Z is now a first-class axis (authentic ↔ performative) measured directly
+ * by its own questions, so we no longer deduct from it based on cross-time
+ * dispersion. Dispersion is still surfaced on the summary for the admin
+ * panel as an informational signal.
  */
 export function summarizeGroup(
   measurements: Assessment[],
@@ -70,9 +71,6 @@ export function summarizeGroup(
   };
 
   const disp = dispersion3D(measurements.map((m) => m.coords));
-  if (disp > 0) {
-    coords.z = clamp11(coords.z - DISPERSION_ALPHA * disp);
-  }
 
   const avgConfidence = measurements.reduce((a, m) => a + m.confidence, 0) / measurements.length;
   const confidence = Math.tanh(measurements.length / 5) * avgConfidence;
@@ -114,17 +112,21 @@ export function summarizeAll(
 }
 
 /**
- * Extra authenticity signal derived from self↔observer disagreement. Higher =
- * more aligned = more trustworthy. Only meaningful when both summaries exist.
+ * How closely self- and observer-summaries agree on the X/Y position of the
+ * same subject. Returns a scalar in [0, 1]:
+ *   1  = self and observer place the person at the same (x, y)
+ *   0  = they disagree maximally
+ *
+ * This is surfaced in the admin panel as a secondary signal: if a person's
+ * self-view differs wildly from how peers see them, that gap is itself a
+ * meaningful observation separate from the three main axes.
  */
-export function selfOtherAgreementZ(self: SubjectSummary, observer: SubjectSummary): number {
+export function selfOtherAgreement(self: SubjectSummary, observer: SubjectSummary): number {
   const dx = self.coords.x - observer.coords.x;
   const dy = self.coords.y - observer.coords.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
-  const normDist = Math.min(1, dist / 2); // distances in x/y ∈ [-1, 1] so dist ≤ 2√2
-  const agreement = 1 - normDist; // ∈ [0, 1]
-  const fused = 0.5 * self.coords.z + 0.3 * observer.coords.z + 0.2 * (agreement * 2 - 1);
-  return clamp11(fused);
+  const normDist = Math.min(1, dist / 2); // x and y each ∈ [-1, 1] so max dist is 2√2
+  return clamp11(1 - normDist);
 }
 
 /**

@@ -16,14 +16,6 @@ export interface VariantContent {
   text_en: string;
   text_zh: string;
   options: OptionContent[];
-  /**
-   * For probe-pair questions: references another question's id.
-   * When both are answered in strongly agreeing directions
-   * relative to `probePairDirection`, that signals internal inconsistency
-   * (a drop in the authenticity z-axis).
-   */
-  probePair?: string;
-  probePairDirection?: 'same' | 'opposite';
 }
 
 export interface Question {
