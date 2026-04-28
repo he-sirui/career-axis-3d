@@ -1,3 +1,4 @@
+import { authHeaders } from './adminAuth';
 import type { Assessment, Subject } from './schema';
 
 /**
@@ -75,6 +76,47 @@ export class RemoteRepository {
     if (!(await isRemoteEnabled())) throw new Error('Remote API not reachable');
     await postJson(PATHS.assessments, a);
   }
+}
+
+/**
+ * Admin-side cloud queries. These require ADMIN_TOKEN via Authorization
+ * header — the worker rejects with 401 if it's missing or wrong.
+ */
+export async function fetchAdminSubjects(): Promise<Subject[]> {
+  const res = await fetch(`${API_BASE}/api/subjects/admin`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`subjects fetch failed: ${res.status}`);
+  return (await res.json()) as Subject[];
+}
+
+export async function fetchAdminAssessments(): Promise<Assessment[]> {
+  const res = await fetch(`${API_BASE}/api/assessments/admin`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`assessments fetch failed: ${res.status}`);
+  return (await res.json()) as Assessment[];
+}
+
+export async function adminDeleteAssessment(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/assessments/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`delete assessment failed: ${res.status}`);
+}
+
+export async function adminDeleteSubject(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/subjects/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`delete subject failed: ${res.status}`);
+}
+
+export async function adminMergeSubjects(keepId: string, dropIds: string[]): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/subjects/merge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ keepId, dropIds }),
+  });
+  if (!res.ok) throw new Error(`merge failed: ${res.status}`);
 }
 
 /**

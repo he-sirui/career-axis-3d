@@ -7,8 +7,14 @@ import { SubjectDetail } from '@/components/admin/SubjectDetail';
 import { computeRows, SubjectList } from '@/components/admin/SubjectList';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
-import { signOut } from '@/db/adminAuth';
-import { repository } from '@/db/repository';
+import { clearToken } from '@/db/adminAuth';
+import {
+  adminDeleteAssessment,
+  adminDeleteSubject,
+  adminMergeSubjects,
+  fetchAdminAssessments,
+  fetchAdminSubjects,
+} from '@/db/remote';
 import type { Assessment, Subject } from '@/db/schema';
 
 const AdminScene = lazy(() =>
@@ -24,14 +30,24 @@ export function Admin() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hoveredSubjectId, setHoveredSubjectId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [subjectList, assessList] = await Promise.all([
-      repository.listSubjects(),
-      repository.listAll(),
-    ]);
-    setSubjects(subjectList);
-    setAssessments(assessList);
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [subjectList, assessList] = await Promise.all([
+        fetchAdminSubjects(),
+        fetchAdminAssessments(),
+      ]);
+      setSubjects(subjectList);
+      setAssessments(assessList);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -68,14 +84,14 @@ export function Admin() {
     const dropIds = ids.slice(1);
     const keep = subjects.find((s) => s.id === keepId);
     if (!confirm(`Merge into "${keep?.canonicalName}"? This is not reversible.`)) return;
-    await repository.mergeSubjects(keepId, dropIds);
+    await adminMergeSubjects(keepId, dropIds);
     setSelectedIds(new Set());
     setActiveId(keepId);
     refresh();
   };
 
   const handleDeleteAssessment = async (id: string) => {
-    await repository.deleteAssessment(id);
+    await adminDeleteAssessment(id);
     refresh();
   };
 
@@ -87,7 +103,7 @@ export function Admin() {
       )
     )
       return;
-    await repository.deleteSubject(activeSubject.id);
+    await adminDeleteSubject(activeSubject.id);
     setActiveId(null);
     refresh();
   };
@@ -108,7 +124,7 @@ export function Admin() {
             variant="ghost"
             size="sm"
             onClick={() => {
-              signOut();
+              clearToken();
               setUnlocked(false);
             }}
           >
@@ -125,6 +141,8 @@ export function Admin() {
             <span>
               {assessments.length} {isZh ? '测评' : 'assessments'}
             </span>
+            {loading && <span>{isZh ? '加载中…' : 'Loading…'}</span>}
+            {loadError && <span className="text-red-500">{loadError}</span>}
           </div>
           <DataActions onRefresh={refresh} />
         </div>

@@ -2,7 +2,7 @@ import { KeyRound, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { hasPin, isAuthenticated, setPin, verifyPin } from '@/db/adminAuth';
+import { getStoredToken, storeToken, verifyToken } from '@/db/adminAuth';
 
 interface Props {
   onUnlock: () => void;
@@ -11,53 +11,37 @@ interface Props {
 export function AdminGate({ onUnlock }: Props) {
   const { i18n } = useTranslation();
   const isZh = i18n.resolvedLanguage === 'zh';
-  const [mode, setMode] = useState<'loading' | 'setup' | 'unlock'>('loading');
-  const [pin, setPinInput] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
+  // If we already have a token in this session, re-verify (the server may have
+  // rotated ADMIN_TOKEN since we stored it). Fast path for repeat visits.
   useEffect(() => {
-    const run = async () => {
-      if (isAuthenticated()) {
-        onUnlock();
-        return;
-      }
-      const present = await hasPin();
-      setMode(present ? 'unlock' : 'setup');
-    };
-    run();
+    const cached = getStoredToken();
+    if (!cached) return;
+    (async () => {
+      const ok = await verifyToken(cached);
+      if (ok) onUnlock();
+    })();
   }, [onUnlock]);
-
-  if (mode === 'loading') {
-    return (
-      <div className="mx-auto max-w-sm px-4 py-24 text-sm text-muted-foreground">Loading…</div>
-    );
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-
-    if (mode === 'setup') {
-      if (pin.length < 4) {
-        setError(isZh ? 'PIN 至少 4 位' : 'PIN must be 4+ chars');
+    if (!password) return;
+    setChecking(true);
+    try {
+      const ok = await verifyToken(password);
+      if (!ok) {
+        setError(isZh ? '口令错误' : 'Incorrect password');
         return;
       }
-      if (pin !== confirm) {
-        setError(isZh ? '两次输入不一致' : 'PINs do not match');
-        return;
-      }
-      await setPin(pin);
+      storeToken(password);
       onUnlock();
-      return;
+    } finally {
+      setChecking(false);
     }
-
-    const ok = await verifyPin(pin);
-    if (!ok) {
-      setError(isZh ? 'PIN 错误' : 'Incorrect PIN');
-      return;
-    }
-    onUnlock();
   };
 
   return (
@@ -67,44 +51,26 @@ export function AdminGate({ onUnlock }: Props) {
         Admin
       </div>
       <h2 className="mb-2 text-2xl font-medium tracking-tight">
-        {mode === 'setup'
-          ? isZh
-            ? '创建管理 PIN'
-            : 'Create admin PIN'
-          : isZh
-            ? '解锁管理员视图'
-            : 'Unlock admin view'}
+        {isZh ? '解锁管理员视图' : 'Unlock admin view'}
       </h2>
       <p className="mb-6 text-sm text-muted-foreground">
-        {mode === 'setup'
-          ? isZh
-            ? '仅本机存储一个哈希，忘了就清空本地数据重置。'
-            : 'Hash stored on this device only. Reset by clearing site data.'
-          : isZh
-            ? '一次会话，刷新后保留直到关闭标签。'
-            : 'Kept for this browser session.'}
+        {isZh
+          ? '输入全局管理口令。口令由服务器验证。'
+          : 'Enter the global admin password. Verified against the server.'}
       </p>
       <form onSubmit={handleSubmit} className="space-y-3">
         <input
           type="password"
-          value={pin}
-          onChange={(e) => setPinInput(e.target.value)}
-          placeholder="PIN"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={isZh ? '口令' : 'Password'}
+          autoComplete="current-password"
           className="w-full rounded-full border bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
         />
-        {mode === 'setup' && (
-          <input
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder={isZh ? '再次输入 PIN' : 'Confirm PIN'}
-            className="w-full rounded-full border bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-          />
-        )}
         {error && <p className="text-xs text-red-500">{error}</p>}
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" disabled={checking || !password}>
           <KeyRound size={14} />
-          {mode === 'setup' ? (isZh ? '设置 PIN' : 'Set PIN') : isZh ? '解锁' : 'Unlock'}
+          {checking ? (isZh ? '验证中…' : 'Checking…') : isZh ? '解锁' : 'Unlock'}
         </Button>
       </form>
     </section>

@@ -15,7 +15,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type,Authorization',
   'Access-Control-Max-Age': '86400',
 } as const;
@@ -250,6 +250,95 @@ async function getAssessmentsPublic(env: Env): Promise<Response> {
   );
 }
 
+async function getSubjectsAdmin(request: Request, env: Env): Promise<Response> {
+  const denial = requireAdmin(env, request);
+  if (denial) return denial;
+  return getSubjects(env);
+}
+
+async function deleteAssessment(request: Request, env: Env, id: string): Promise<Response> {
+  const denial = requireAdmin(env, request);
+  if (denial) return denial;
+  if (!isUuid(id)) return error(400, 'Invalid id');
+  await env.DB.prepare('DELETE FROM assessments WHERE id = ?').bind(id).run();
+  return json({ ok: true });
+}
+
+async function deleteSubject(request: Request, env: Env, id: string): Promise<Response> {
+  const denial = requireAdmin(env, request);
+  if (denial) return denial;
+  if (!isUuid(id)) return error(400, 'Invalid id');
+  // Cascade: delete all assessments first, then the subject itself.
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM assessments WHERE subject_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM subjects WHERE id = ?').bind(id),
+  ]);
+  return json({ ok: true });
+}
+
+async function mergeSubjectsAdmin(request: Request, env: Env): Promise<Response> {
+  const denial = requireAdmin(env, request);
+  if (denial) return denial;
+  let body: { keepId: string; dropIds: string[] };
+  try {
+    body = (await request.json()) as { keepId: string; dropIds: string[] };
+  } catch {
+    return error(400, 'Invalid JSON');
+  }
+  if (!isUuid(body.keepId)) return error(400, 'Invalid keepId');
+  if (!Array.isArray(body.dropIds) || body.dropIds.length === 0) {
+    return error(400, 'Invalid dropIds');
+  }
+  for (const id of body.dropIds) if (!isUuid(id)) return error(400, 'Invalid dropId');
+
+  const keep = await env.DB.prepare('SELECT id, canonical_name, aliases FROM subjects WHERE id = ?')
+    .bind(body.keepId)
+    .first<{ id: string; canonical_name: string; aliases: string }>();
+  if (!keep) return error(404, 'keepId not found');
+
+  const drops = await env.DB.prepare(
+    `SELECT id, canonical_name, aliases FROM subjects WHERE id IN (${body.dropIds
+      .map(() => '?')
+      .join(',')})`,
+  )
+    .bind(...body.dropIds)
+    .all<{ id: string; canonical_name: string; aliases: string }>();
+
+  const mergedAliases = new Set(safeParseArray(keep.aliases));
+  for (const d of drops.results) {
+    if (d.canonical_name !== keep.canonical_name) mergedAliases.add(d.canonical_name);
+    for (const a of safeParseArray(d.aliases)) mergedAliases.add(a);
+  }
+
+  const stmts = [
+    env.DB.prepare('UPDATE subjects SET aliases = ? WHERE id = ?').bind(
+      JSON.stringify([...mergedAliases]),
+      body.keepId,
+    ),
+  ];
+  for (const dropId of body.dropIds) {
+    stmts.push(
+      env.DB.prepare('UPDATE assessments SET subject_id = ? WHERE subject_id = ?').bind(
+        body.keepId,
+        dropId,
+      ),
+    );
+  }
+  stmts.push(
+    env.DB.prepare(
+      `DELETE FROM subjects WHERE id IN (${body.dropIds.map(() => '?').join(',')})`,
+    ).bind(...body.dropIds),
+  );
+  await env.DB.batch(stmts);
+  return json({ ok: true, mergedAliases: [...mergedAliases] });
+}
+
+async function verifyAdmin(request: Request, env: Env): Promise<Response> {
+  const denial = requireAdmin(env, request);
+  if (denial) return denial;
+  return json({ ok: true });
+}
+
 async function getAssessmentsAdmin(request: Request, env: Env): Promise<Response> {
   const denial = requireAdmin(env, request);
   if (denial) return denial;
@@ -299,11 +388,33 @@ export default {
     if (pathname.startsWith('/api/')) {
       if (method === 'OPTIONS') return preflight();
 
+      if (pathname === '/api/auth/verify') {
+        if (method === 'POST' || method === 'GET') return verifyAdmin(request, env);
+        return error(405, 'Method not allowed');
+      }
+
       if (pathname === '/api/subjects') {
         if (method === 'POST') return postSubject(request, env);
         if (method === 'GET') return getSubjects(env);
         return error(405, 'Method not allowed');
       }
+      if (pathname === '/api/subjects/admin') {
+        if (method === 'GET') return getSubjectsAdmin(request, env);
+        return error(405, 'Method not allowed');
+      }
+      if (pathname === '/api/subjects/merge') {
+        if (method === 'POST') return mergeSubjectsAdmin(request, env);
+        return error(405, 'Method not allowed');
+      }
+      const subjectMatch = pathname.match(/^\/api\/subjects\/([^/]+)$/);
+      if (subjectMatch) {
+        const id = subjectMatch[1]!;
+        // Reserve literal "admin" and "merge" names handled above.
+        if (id !== 'admin' && id !== 'merge' && method === 'DELETE') {
+          return deleteSubject(request, env, id);
+        }
+      }
+
       if (pathname === '/api/assessments') {
         if (method === 'POST') return postAssessment(request, env);
         return error(405, 'Method not allowed');
@@ -316,6 +427,14 @@ export default {
         if (method === 'GET') return getAssessmentsAdmin(request, env);
         return error(405, 'Method not allowed');
       }
+      const assessmentMatch = pathname.match(/^\/api\/assessments\/([^/]+)$/);
+      if (assessmentMatch) {
+        const id = assessmentMatch[1]!;
+        if (id !== 'public' && id !== 'admin' && method === 'DELETE') {
+          return deleteAssessment(request, env, id);
+        }
+      }
+
       return error(404, 'Not found');
     }
 
