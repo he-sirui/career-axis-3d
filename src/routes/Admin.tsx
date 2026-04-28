@@ -1,0 +1,174 @@
+import { LogOut } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AdminGate } from '@/components/admin/AdminGate';
+import { DataActions } from '@/components/admin/DataActions';
+import { SubjectDetail } from '@/components/admin/SubjectDetail';
+import { computeRows, SubjectList } from '@/components/admin/SubjectList';
+import { AppShell } from '@/components/layout/AppShell';
+import { Button } from '@/components/ui/Button';
+import { signOut } from '@/db/adminAuth';
+import { repository } from '@/db/repository';
+import type { Assessment, Subject } from '@/db/schema';
+
+const AdminScene = lazy(() =>
+  import('@/components/scene/AdminScene').then((m) => ({ default: m.AdminScene })),
+);
+
+export function Admin() {
+  const { i18n } = useTranslation();
+  const isZh = i18n.resolvedLanguage === 'zh';
+  const [unlocked, setUnlocked] = useState(false);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [hoveredSubjectId, setHoveredSubjectId] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const [subjectList, assessList] = await Promise.all([
+      repository.listSubjects(),
+      repository.listAll(),
+    ]);
+    setSubjects(subjectList);
+    setAssessments(assessList);
+  }, []);
+
+  useEffect(() => {
+    if (unlocked) refresh();
+  }, [unlocked, refresh]);
+
+  if (!unlocked) {
+    return (
+      <AppShell badge="Admin">
+        <AdminGate onUnlock={() => setUnlocked(true)} />
+      </AppShell>
+    );
+  }
+
+  const rows = computeRows(subjects, assessments);
+  const activeSubject = subjects.find((s) => s.id === activeId) ?? null;
+  const activeAssessments = activeSubject
+    ? assessments.filter((a) => a.subjectId === activeSubject.id)
+    : [];
+
+  const toggleId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleMerge = async () => {
+    if (selectedIds.size < 2) return;
+    const ids = [...selectedIds];
+    const keepId = ids[0]!;
+    const dropIds = ids.slice(1);
+    const keep = subjects.find((s) => s.id === keepId);
+    if (!confirm(`Merge into "${keep?.canonicalName}"? This is not reversible.`)) return;
+    await repository.mergeSubjects(keepId, dropIds);
+    setSelectedIds(new Set());
+    setActiveId(keepId);
+    refresh();
+  };
+
+  const handleDeleteAssessment = async (id: string) => {
+    await repository.deleteAssessment(id);
+    refresh();
+  };
+
+  const handleDeleteSubject = async () => {
+    if (!activeSubject) return;
+    if (
+      !confirm(
+        `Delete "${activeSubject.canonicalName}" and all ${activeAssessments.length} assessments?`,
+      )
+    )
+      return;
+    await repository.deleteSubject(activeSubject.id);
+    setActiveId(null);
+    refresh();
+  };
+
+  return (
+    <AppShell badge="Admin">
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <header className="mb-8 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              {isZh ? '全量数据库' : 'Admin view'}
+            </p>
+            <h2 className="mt-2 text-3xl font-medium tracking-tight">
+              {isZh ? '管理面板' : 'Dashboard'}
+            </h2>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              signOut();
+              setUnlocked(false);
+            }}
+          >
+            <LogOut size={14} />
+            {isZh ? '退出' : 'Sign out'}
+          </Button>
+        </header>
+
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+            <span>
+              {subjects.length} {isZh ? '对象' : 'subjects'}
+            </span>
+            <span>
+              {assessments.length} {isZh ? '测评' : 'assessments'}
+            </span>
+          </div>
+          <DataActions onRefresh={refresh} />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,360px)]">
+          <SubjectList
+            rows={rows}
+            selectedIds={selectedIds}
+            onToggle={toggleId}
+            onSelectSingle={setActiveId}
+            activeId={(hoveredSubjectId || activeId) ?? undefined}
+            onMerge={handleMerge}
+          />
+          <div className="rounded-2xl border bg-background p-5">
+            {activeSubject ? (
+              <SubjectDetail
+                subject={activeSubject}
+                assessments={activeAssessments}
+                onClose={() => setActiveId(null)}
+                onDeleteAssessment={handleDeleteAssessment}
+                onDeleteSubject={handleDeleteSubject}
+              />
+            ) : (
+              <p className="py-16 text-center text-sm text-muted-foreground">
+                {isZh ? '左侧选择一个对象查看详情' : 'Select a subject on the left to see details'}
+              </p>
+            )}
+          </div>
+          <Suspense
+            fallback={
+              <div className="flex aspect-square items-center justify-center rounded-2xl border text-xs text-muted-foreground">
+                {isZh ? '加载 3D…' : 'Loading 3D…'}
+              </div>
+            }
+          >
+            <AdminScene
+              subjects={subjects}
+              assessments={assessments}
+              activeSubjectId={(hoveredSubjectId || activeId) ?? undefined}
+              onHoverSubject={setHoveredSubjectId}
+            />
+          </Suspense>
+        </div>
+      </section>
+    </AppShell>
+  );
+}

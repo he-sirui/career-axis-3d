@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: oklch(99% 0 0);
+  --color-foreground: oklch(15% 0 0);
+  --color-muted: oklch(96% 0 0);
+  --color-muted-foreground: oklch(50% 0 0);
+  --color-border: oklch(90% 0 0);
+  --color-accent: oklch(60% 0.18 260);
+  --color-accent-foreground: oklch(99% 0 0);
+
+  --font-sans:
+    'Inter', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+@layer base {
+  :root.dark {
+    --color-background: oklch(13% 0 0);
+    --color-foreground: oklch(96% 0 0);
+    --color-muted: oklch(20% 0 0);
+    --color-muted-foreground: oklch(65% 0 0);
+    --color-border: oklch(25% 0 0);
+    --color-accent: oklch(72% 0.15 260);
+    --color-accent-foreground: oklch(13% 0 0);
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+}
