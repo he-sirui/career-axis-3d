@@ -2,7 +2,6 @@ import { Cloud, CloudOff, Download, RefreshCw, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { supabaseEnabled } from '@/db/remote';
 import { repository } from '@/db/repository';
 
 interface Props {
@@ -15,15 +14,24 @@ export function DataActions({ onRefresh }: Props) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<number | null>(null);
+  const [remoteOn, setRemoteOn] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    if (!supabaseEnabled) return;
-    repository.pendingSyncCount().then(setPending);
+    let cancelled = false;
+    (async () => {
+      const on = await repository.isRemoteAvailable();
+      if (cancelled) return;
+      setRemoteOn(on);
+      if (on) setPending(await repository.pendingSyncCount());
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleSync = async () => {
-    if (!supabaseEnabled) return;
+    if (!remoteOn) return;
     setSyncing(true);
     try {
       const { sent, pending } = await repository.syncPending();
@@ -68,8 +76,8 @@ export function DataActions({ onRefresh }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SyncBadge pending={pending} />
-      {supabaseEnabled && (
+      <SyncBadge pending={pending} remoteOn={remoteOn} />
+      {remoteOn && (
         <Button variant="secondary" size="sm" onClick={handleSync} disabled={syncing}>
           <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
           {isZh ? '同步' : 'Sync'}
@@ -95,10 +103,17 @@ export function DataActions({ onRefresh }: Props) {
   );
 }
 
-function SyncBadge({ pending }: { pending: number | null }) {
+function SyncBadge({ pending, remoteOn }: { pending: number | null; remoteOn: boolean | null }) {
   const { i18n } = useTranslation();
   const isZh = i18n.resolvedLanguage === 'zh';
-  if (!supabaseEnabled) {
+  if (remoteOn === null) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
+        …
+      </span>
+    );
+  }
+  if (!remoteOn) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
         <CloudOff size={10} />

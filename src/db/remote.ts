@@ -1,86 +1,80 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Assessment, Subject } from './schema';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+/**
+ * Remote sync against a Cloudflare Pages Function backed by D1.
+ *
+ * The frontend talks to same-origin `/api/*` endpoints. When the site is
+ * served from `*.pages.dev` or a custom domain, the Pages Functions live in
+ * the same deploy so no CORS config is needed. For the local `vite dev`
+ * server the Functions are not available — setting `VITE_API_BASE_URL`
+ * allows pointing at a deployed preview instead.
+ */
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
-export const supabaseEnabled = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const PATHS = {
+  subjects: '/api/subjects',
+  assessments: '/api/assessments',
+  publicAssessments: '/api/assessments/public',
+  adminAssessments: '/api/assessments/admin',
+} as const;
 
-let _client: SupabaseClient | null = null;
-function client(): SupabaseClient {
-  if (!supabaseEnabled) {
-    throw new Error(
-      'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
-    );
+async function postJson(path: string, payload: unknown): Promise<void> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(`${path} → ${res.status} ${text}`);
   }
-  if (!_client) {
-    _client = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false },
-    });
+}
+
+async function reachable(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/subjects`, { method: 'OPTIONS' });
+    return res.ok || res.status === 204;
+  } catch {
+    return false;
   }
-  return _client;
 }
 
 /**
- * The remote schema mirrors `db/schema.ts` but uses snake_case column names.
- * See README for the SQL schema + RLS policies.
+ * The remote is considered "enabled" when an API base URL is configured OR
+ * when we're running on a pages.dev / custom domain deployment. We detect the
+ * deploy case by probing the `/api/subjects` OPTIONS endpoint lazily on the
+ * first write so local `vite dev` doesn't spam failed requests.
  */
-interface SubjectRow {
-  id: string;
-  canonical_name: string;
-  aliases: string[] | null;
-  tags: string[] | null;
-  created_at: string;
+let remoteEnabled: boolean | null = API_BASE ? true : null;
+
+async function isRemoteEnabled(): Promise<boolean> {
+  if (remoteEnabled !== null) return remoteEnabled;
+  remoteEnabled = await reachable();
+  return remoteEnabled;
 }
 
-interface AssessmentRow {
-  id: string;
-  created_at: string;
-  source: 'self' | 'observer';
-  subject_id: string | null;
-  observer_note: string | null;
-  locale: 'en' | 'zh';
-  questionnaire_version: string;
-  answers: Record<string, number | string>;
-  coords: { x: number; y: number; z: number };
-  confidence: number;
-}
+export const supabaseEnabled = false; // kept for backwards compatibility with older callers
 
-function subjectToRow(s: Subject): Omit<SubjectRow, 'created_at'> & { created_at: string } {
-  return {
-    id: s.id,
-    canonical_name: s.canonicalName,
-    aliases: s.aliases,
-    tags: s.tags,
-    created_at: new Date(s.createdAt).toISOString(),
-  };
-}
-
-function assessmentToRow(a: Assessment): AssessmentRow {
-  return {
-    id: a.id,
-    created_at: new Date(a.createdAt).toISOString(),
-    source: a.source,
-    subject_id: a.subjectId ?? null,
-    observer_note: a.observerNote ?? null,
-    locale: a.locale,
-    questionnaire_version: a.questionnaireVersion,
-    answers: a.answers,
-    coords: a.coords,
-    confidence: a.confidence,
-  };
+export async function hasRemote(): Promise<boolean> {
+  return isRemoteEnabled();
 }
 
 export class RemoteRepository {
   async upsertSubject(s: Subject): Promise<void> {
-    const { error } = await client().from('subjects').upsert(subjectToRow(s));
-    if (error) throw error;
+    if (!(await isRemoteEnabled())) throw new Error('Remote API not reachable');
+    await postJson(PATHS.subjects, {
+      id: s.id,
+      canonicalName: s.canonicalName,
+      aliases: s.aliases,
+      tags: s.tags,
+      createdAt: s.createdAt,
+    });
   }
 
   async upsertAssessment(a: Assessment): Promise<void> {
-    const { error } = await client().from('assessments').upsert(assessmentToRow(a));
-    if (error) throw error;
+    if (!(await isRemoteEnabled())) throw new Error('Remote API not reachable');
+    await postJson(PATHS.assessments, a);
   }
 }
 
-export const remoteRepo: RemoteRepository | null = supabaseEnabled ? new RemoteRepository() : null;
+export const remoteRepo = new RemoteRepository();

@@ -1,6 +1,6 @@
 import { uuid } from '@/lib/uuid';
 import { type CandidateSubject, db, localRepo } from './local';
-import { remoteRepo, supabaseEnabled } from './remote';
+import { hasRemote, remoteRepo } from './remote';
 import type { Assessment, Source, Subject, SyncJob } from './schema';
 
 export interface AssessmentRepository {
@@ -24,6 +24,7 @@ export interface AssessmentRepository {
   // Remote sync
   syncPending(): Promise<{ sent: number; pending: number }>;
   pendingSyncCount(): Promise<number>;
+  isRemoteAvailable(): Promise<boolean>;
 
   // Portability
   exportJson(): Promise<string>;
@@ -32,9 +33,10 @@ export interface AssessmentRepository {
 }
 
 /**
- * Hybrid repo: local-first, with a remote sync hook. When Supabase env vars
- * are set every write is mirrored to Supabase and queued for retry on failure.
- * When not configured, this is effectively a pass-through to the local repo.
+ * Hybrid repo: local-first, with a remote sync hook pointing at the
+ * Cloudflare Pages Functions in `functions/api/*`. When the remote is not
+ * reachable (e.g. `vite dev` without VITE_API_BASE_URL) writes stay local and
+ * are queued for later.
  */
 class HybridRepository implements AssessmentRepository {
   searchSubjects(query: string, limit?: number) {
@@ -87,7 +89,7 @@ class HybridRepository implements AssessmentRepository {
   }
 
   async syncPending(): Promise<{ sent: number; pending: number }> {
-    if (!supabaseEnabled || !remoteRepo) return { sent: 0, pending: 0 };
+    if (!(await hasRemote())) return { sent: 0, pending: 0 };
     const jobs = await db.syncQueue.toArray();
     let sent = 0;
     for (const job of jobs) {
@@ -117,6 +119,10 @@ class HybridRepository implements AssessmentRepository {
     return db.syncQueue.count();
   }
 
+  isRemoteAvailable() {
+    return hasRemote();
+  }
+
   exportJson() {
     return localRepo.exportJson();
   }
@@ -128,7 +134,7 @@ class HybridRepository implements AssessmentRepository {
   }
 
   private async pushSubject(s: Subject) {
-    if (!supabaseEnabled || !remoteRepo) return;
+    if (!(await hasRemote())) return;
     try {
       await remoteRepo.upsertSubject(s);
     } catch {
@@ -137,7 +143,7 @@ class HybridRepository implements AssessmentRepository {
   }
 
   private async pushAssessment(a: Assessment) {
-    if (!supabaseEnabled || !remoteRepo) return;
+    if (!(await hasRemote())) return;
     try {
       await remoteRepo.upsertAssessment(a);
     } catch {
@@ -159,10 +165,10 @@ async function enqueueJob(kind: SyncJob['kind'], entityId: string) {
 
 export const repository: AssessmentRepository = new HybridRepository();
 
-// Kick off a background retry when the app boots. The browser may still be
-// offline, in which case jobs simply stay in the queue.
-if (typeof window !== 'undefined' && supabaseEnabled) {
+// Kick off a background retry once on boot. If the remote probe says "not
+// reachable" we simply no-op; pending jobs stay in IndexedDB until next time.
+if (typeof window !== 'undefined') {
   repository.syncPending().catch(() => {
-    /* swallow — we'll retry on the next boot */
+    /* swallow */
   });
 }
