@@ -34,11 +34,11 @@ export function IntroStep({ source, intro, onField, onStart }: Props) {
         <p className="mt-2 text-sm text-muted-foreground">
           {isObserver
             ? isZh
-              ? '选择已有对象或输入新名字。匿名可在管理端手动补齐。'
-              : 'Pick an existing subject or type a new name. Aliases make matching easier later.'
+              ? '选择已有对象或输入新名字。'
+              : 'Pick an existing subject or type a new name.'
             : isZh
-              ? '填写姓名可让未来的代评与你的自测自动关联（强烈推荐，可留空）。'
-              : 'Filling in your name lets future observer assessments link back to this profile. Optional.'}
+              ? '填写姓名可让未来的代评与你的自测自动关联。'
+              : 'Filling in your name lets future observer assessments link back to this profile.'}
         </p>
       </div>
 
@@ -126,7 +126,7 @@ function AliasInput({ aliases, onChange }: { aliases: string[]; onChange: (a: st
             .filter(Boolean);
           onChange(list);
         }}
-        placeholder={isZh ? 'Sirui, ssr, 何思睿' : 'ssr, Sirui, 何思睿'}
+        placeholder={isZh ? '小王, xw, Wang' : 'xw, Wang, Xiao Wang'}
         className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         spellCheck={false}
       />

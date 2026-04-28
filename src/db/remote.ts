@@ -77,4 +77,37 @@ export class RemoteRepository {
   }
 }
 
+/**
+ * Read the public projection of all assessments (coords, source, subjectId,
+ * confidence, createdAt — no observerNote, no answers). Used by the peer
+ * comparison widget on the result page so a user sees other people's
+ * submissions, not just the ones made from this browser.
+ */
+export async function fetchPublicAssessments(): Promise<Assessment[]> {
+  if (!(await isRemoteEnabled())) return [];
+  const res = await fetch(`${API_BASE}${PATHS.publicAssessments}`);
+  if (!res.ok) throw new Error(`public assessments fetch failed: ${res.status}`);
+  const rows = (await res.json()) as Array<{
+    id: string;
+    createdAt: number;
+    source: 'self' | 'observer';
+    subjectId?: string;
+    locale: 'en' | 'zh';
+    questionnaireVersion: string;
+    coords: { x: number; y: number; z: number };
+    confidence: number;
+  }>;
+  return rows.map((r) => ({
+    id: r.id,
+    createdAt: r.createdAt,
+    source: r.source,
+    subjectId: r.subjectId,
+    locale: r.locale,
+    questionnaireVersion: r.questionnaireVersion,
+    answers: {},
+    coords: r.coords,
+    confidence: r.confidence,
+  }));
+}
+
 export const remoteRepo = new RemoteRepository();

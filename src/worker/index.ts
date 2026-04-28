@@ -181,7 +181,8 @@ async function postAssessment(request: Request, env: Env): Promise<Response> {
     return error(400, 'Invalid coords');
   }
   if (!inRange(body.confidence, 0, 1)) return error(400, 'Invalid confidence');
-  if (body.subjectId !== undefined && !isUuid(body.subjectId)) return error(400, 'Invalid subjectId');
+  if (body.subjectId !== undefined && !isUuid(body.subjectId))
+    return error(400, 'Invalid subjectId');
   if (
     body.observerNote !== undefined &&
     (typeof body.observerNote !== 'string' || body.observerNote.length > 4000)

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PeerComparison } from '@/components/result/PeerComparison';
 import { repository } from '@/db/repository';
 import type { Assessment } from '@/db/schema';
 import { summarizeAll } from '@/scoring/aggregate';
 import type { ScenePoint } from './DataPoints';
-import { MiniProjections } from './MiniProjections';
 import { Scene } from './Scene';
 
 interface Props {
@@ -12,12 +12,13 @@ interface Props {
 }
 
 /**
- * Owns the shared state between the 3D canvas and the 2D mini projections.
- * Fetches summary points for every subject/source pair except the current
- * assessment and presents the current one as the focal result point.
+ * Result-page right pane: interactive 3D scene on the left, peer comparison
+ * bars on the right. The scene shows every other (subjectId, source) summary
+ * as a small point and the current user's result as the focal glowing point
+ * with dashed projections onto each coordinate plane.
  */
 export function ResultScene({ current }: Props) {
-  const { i18n } = useTranslation();
+  useTranslation();
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -34,35 +35,22 @@ export function ResultScene({ current }: Props) {
   const points = useMemo<ScenePoint[]>(() => {
     const others = assessments.filter((a) => a.id !== current.id);
     const summaries = summarizeAll(others);
-    // For anonymous points we keep the single raw assessment.
     const result: ScenePoint[] = summaries.map((s) => ({
       id: `${s.subjectId}:${s.source}`,
       source: s.source,
       coords: s.coords,
-      label: `${s.count}× • ${s.source}`,
+      label: `${s.count}× · ${s.source}`,
     }));
     for (const a of others) {
       if (!a.subjectId) {
-        result.push({
-          id: a.id,
-          source: a.source,
-          coords: a.coords,
-          label: a.source,
-        });
+        result.push({ id: a.id, source: a.source, coords: a.coords, label: a.source });
       }
     }
     return result;
   }, [assessments, current.id]);
 
-  const resultPoint: ScenePoint = {
-    id: current.id,
-    source: current.source,
-    coords: current.coords,
-    label: i18n.resolvedLanguage === 'zh' ? '本次结果' : 'this result',
-  };
-
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_240px]">
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border bg-background lg:aspect-auto lg:h-[520px]">
         <Scene
           points={points}
@@ -73,14 +61,7 @@ export function ResultScene({ current }: Props) {
         />
         <Legend />
       </div>
-      <div className="text-muted-foreground">
-        <MiniProjections
-          points={points}
-          resultPoint={resultPoint}
-          highlightedId={hoveredId ?? undefined}
-          onHover={setHoveredId}
-        />
-      </div>
+      <PeerComparison current={current} />
     </div>
   );
 }

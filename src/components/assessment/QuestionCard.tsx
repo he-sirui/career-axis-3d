@@ -48,7 +48,7 @@ function typeLabel(variant: VariantContent, locale?: string): string {
     case 'behavior':
       return isZh ? '行为频率' : 'Behavior';
     case 'probe':
-      return isZh ? '一致性探针' : 'Probe';
+      return isZh ? '自评' : 'Reflection';
   }
 }
 
