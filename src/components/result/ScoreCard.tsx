@@ -19,16 +19,16 @@ export function ScoreCard({ coords, confidence }: Props) {
   const { t } = useTranslation();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 md:space-y-4">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground md:text-sm">
           {t('app.title')}
         </h2>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground md:text-xs">
           confidence · {(confidence * 100).toFixed(0)}%
         </span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
         {AXIS_KEYS.map(({ axis, key }) => (
           <AxisRow key={axis} keyId={key} value={coords[axis]} />
         ))}
@@ -46,7 +46,7 @@ function AxisRow({ keyId, value }: { keyId: AxisKey; value: number }) {
   const percent = ((normalized + 1) / 2) * 100;
 
   return (
-    <div className="space-y-2 rounded-2xl border p-4">
+    <div className="space-y-1.5 rounded-2xl border p-3.5 md:space-y-2 md:p-4">
       <div className="flex items-baseline justify-between">
         <span className="text-sm font-medium">{label}</span>
         <span

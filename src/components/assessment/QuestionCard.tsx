@@ -23,13 +23,13 @@ export function QuestionCard({ question, source, value, onChange }: Props) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.25, ease: 'easeOut' }}
-      className="space-y-8"
+      className="space-y-6 md:space-y-8"
     >
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground md:text-xs">
           {typeLabel(variant, i18n.resolvedLanguage)}
         </p>
-        <h2 className="mt-3 text-xl font-medium leading-snug md:text-2xl">{text}</h2>
+        <h2 className="mt-2 text-lg font-medium leading-snug md:mt-3 md:text-2xl">{text}</h2>
       </div>
       <OptionList variant={variant} value={value} onChange={onChange} />
     </motion.div>
@@ -68,7 +68,7 @@ function OptionList({
 
   if (isLikert || isBehavior) {
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-flow-col sm:auto-cols-fr">
         {variant.options.map((opt) => {
           const label = isZh ? opt.label_zh : opt.label_en;
           return (
@@ -123,9 +123,9 @@ function OptionButton({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        'rounded-2xl border px-4 py-3 text-left text-sm transition-all',
+        'rounded-2xl border px-4 py-3 text-sm transition-all',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-        compact ? 'min-w-0 flex-1 text-center' : 'w-full',
+        compact ? 'w-full text-left sm:text-center' : 'w-full text-left',
         selected
           ? 'border-foreground bg-foreground text-background'
           : 'border-border text-foreground hover:bg-muted',

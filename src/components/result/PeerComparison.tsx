@@ -75,7 +75,7 @@ export function PeerComparison({ current }: Props) {
   const hasEnough = peerPool.length >= MIN_SAMPLE;
 
   return (
-    <section className="space-y-4 rounded-2xl border p-5">
+    <section className="space-y-3 rounded-2xl border p-4 md:space-y-4 md:p-5">
       <header className="flex items-baseline justify-between">
         <h3 className="text-sm font-medium">{isZh ? '与参与者对比' : 'Compared to others'}</h3>
         <span className="text-[11px] text-muted-foreground">
@@ -89,7 +89,7 @@ export function PeerComparison({ current }: Props) {
             : 'Not enough peers yet — comparison will appear once more people take the assessment'}
         </p>
       )}
-      <div className="space-y-5">
+      <div className="space-y-4 md:space-y-5">
         {AXIS_DEFS.map(({ axis, key }) => (
           <AxisBar
             key={axis}

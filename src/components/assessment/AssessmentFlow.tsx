@@ -59,8 +59,8 @@ export function AssessmentFlow({ source, resultBasePath }: Props) {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-2xl flex-col px-4 py-8 md:py-12">
-      <div className="mb-10 space-y-2">
+    <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-2xl flex-col px-4 py-6 md:py-12">
+      <div className="mb-6 space-y-2 md:mb-10">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
             {isIntro
@@ -98,7 +98,7 @@ export function AssessmentFlow({ source, resultBasePath }: Props) {
         </AnimatePresence>
       </div>
 
-      <div className="mt-10 flex items-center justify-between">
+      <div className="mt-8 flex items-center justify-between md:mt-10">
         <Button variant="ghost" onClick={prev} disabled={stepIndex === 0} className="pl-2 pr-4">
           <ArrowLeft size={16} />
           {t('common.back')}
