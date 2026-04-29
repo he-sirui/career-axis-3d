@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { jaroWinkler, normalizeName, scoreCandidate, tokens } from './fuzzy';
+import {
+  isPlaceholderName,
+  jaroWinkler,
+  normalizeName,
+  scoreCandidate,
+  tokens,
+} from './fuzzy';
 
 describe('normalizeName', () => {
   it('trims and lowercases', () => {
@@ -69,5 +75,36 @@ describe('scoreCandidate', () => {
   it('prefers best match when multiple candidates hit', () => {
     const m = scoreCandidate('Sirui He', ['Sirui He', 'Sirui']);
     expect(m?.score).toBe(1);
+  });
+});
+
+describe('isPlaceholderName', () => {
+  it('flags common junk words', () => {
+    for (const word of ['test', 'TEST', '  Test  ', 'asdf', 'qwerty', 'foo', 'bar', 'demo']) {
+      expect(isPlaceholderName(word), word).toBe(true);
+    }
+  });
+  it('flags digits and repeats', () => {
+    expect(isPlaceholderName('123')).toBe(true);
+    expect(isPlaceholderName('00000')).toBe(true);
+    expect(isPlaceholderName('xxxxx')).toBe(true);
+    expect(isPlaceholderName('aaaa')).toBe(true);
+  });
+  it('flags empty-ish', () => {
+    expect(isPlaceholderName('')).toBe(true);
+    expect(isPlaceholderName('   ')).toBe(true);
+  });
+  it('flags multi-token placeholders', () => {
+    expect(isPlaceholderName('test test')).toBe(true);
+    expect(isPlaceholderName('asdf asdf')).toBe(true);
+  });
+  it('does NOT flag real names', () => {
+    for (const name of ['Sirui He', '张三', 'Yingxu', '王二', 'Alice', 'Bob Smith']) {
+      expect(isPlaceholderName(name), name).toBe(false);
+    }
+  });
+  it('does NOT flag short real names with a placeholder prefix', () => {
+    // "testa" is not a placeholder word even though it starts with "test"
+    expect(isPlaceholderName('testa')).toBe(false);
   });
 });

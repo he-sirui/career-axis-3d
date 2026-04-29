@@ -94,6 +94,35 @@ function normalizeNameServer(s: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/**
+ * Mirror of the client-side placeholder list. Must stay in sync with
+ * `src/lib/fuzzy.ts`. When the typed name is clearly a placeholder ("test",
+ * "asdf", "123"…) the server refuses to auto-merge so two different users
+ * typing junk don't get conflated into one person.
+ */
+const PLACEHOLDER_WORDS_SERVER: ReadonlySet<string> = new Set([
+  'test', 'testing', 'tester', 'demo', 'sample', 'example',
+  'foo', 'bar', 'baz', 'foobar',
+  'asdf', 'asdfg', 'asdfgh', 'qwer', 'qwerty', 'zxcv', 'zxcvb',
+  'abc', 'abcd', 'abcde', 'xyz',
+  'xxx', 'xxxx', 'aaa', 'aaaa', 'bbb',
+  '123', '1234', '12345', '111', '000',
+  'hello', 'hi',
+  'user', 'anonymous', 'anon', 'noname', 'none', 'null', 'undefined',
+  'n/a', 'na', 'nobody', 'someone',
+]);
+
+function isPlaceholderNameServer(raw: string): boolean {
+  const n = normalizeNameServer(raw);
+  if (!n) return true;
+  if (PLACEHOLDER_WORDS_SERVER.has(n)) return true;
+  if (/^\d+$/.test(n)) return true;
+  if (/^(.)\1+$/.test(n.replace(/\s+/g, ''))) return true;
+  const parts = n.split(' ').filter(Boolean);
+  if (parts.length > 0 && parts.every((p) => PLACEHOLDER_WORDS_SERVER.has(p))) return true;
+  return false;
+}
+
 async function postSubject(request: Request, env: Env): Promise<Response> {
   let body: SubjectPayload;
   try {
@@ -122,8 +151,11 @@ async function postSubject(request: Request, env: Env): Promise<Response> {
   // different id, reuse that id. This catches the last-mile race: two tabs
   // both saw a clean slate, both called createSubject concurrently, both
   // reached here. Whichever lost the race folds into the winner.
+  //
+  // EXCEPT placeholder names — two users typing "test" independently is
+  // almost certainly two different people, so we keep their rows separate.
   const key = normalizeNameServer(body.canonicalName);
-  if (key) {
+  if (key && !isPlaceholderNameServer(body.canonicalName)) {
     const { results } = await env.DB.prepare(
       'SELECT id, canonical_name, aliases FROM subjects',
     ).all<{ id: string; canonical_name: string; aliases: string }>();

@@ -7,6 +7,84 @@ export function normalizeName(s: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/**
+ * Detect names that clearly aren't human names and that two different users
+ * might plausibly type by coincidence. We refuse to auto-merge these: each
+ * "test" or "asdf" submission becomes its own subject row, and the manual
+ * merge tool in /admin remains the only way to collapse them. The rule
+ * favours safety — merging two real people is catastrophic, while leaving
+ * two placeholder rows is a trivial admin cleanup.
+ *
+ * Rules (applied to the normalized form):
+ *   - Empty
+ *   - Pure digits or digit-heavy
+ *   - Repeated single character ("aaaa", "xxx")
+ *   - Known keyboard mashes and test words
+ *
+ * Chinese names are intentionally NOT flagged by length — "王二" is a valid
+ * two-character name and should still dedupe normally.
+ */
+const PLACEHOLDER_WORDS = new Set([
+  'test',
+  'testing',
+  'tester',
+  'demo',
+  'sample',
+  'example',
+  'foo',
+  'bar',
+  'baz',
+  'foobar',
+  'asdf',
+  'asdfg',
+  'asdfgh',
+  'qwer',
+  'qwerty',
+  'zxcv',
+  'zxcvb',
+  'abc',
+  'abcd',
+  'abcde',
+  'xyz',
+  'xxx',
+  'xxxx',
+  'aaa',
+  'aaaa',
+  'bbb',
+  '123',
+  '1234',
+  '12345',
+  '111',
+  '000',
+  'hello',
+  'hi',
+  'user',
+  'anonymous',
+  'anon',
+  'noname',
+  'none',
+  'null',
+  'undefined',
+  'n/a',
+  'na',
+  'nobody',
+  'someone',
+]);
+
+export function isPlaceholderName(raw: string): boolean {
+  const n = normalizeName(raw);
+  if (!n) return true;
+  if (PLACEHOLDER_WORDS.has(n)) return true;
+  // Pure digits / mostly digits
+  if (/^\d+$/.test(n)) return true;
+  // One character repeated (aaaa, xxxx, ----)
+  if (/^(.)\1+$/.test(n.replace(/\s+/g, ''))) return true;
+  // All-tokens placeholder (e.g. "test test", "asdf asdf")
+  const parts = n.split(' ').filter(Boolean);
+  if (parts.length > 0 && parts.every((p) => PLACEHOLDER_WORDS.has(p))) return true;
+  return false;
+}
+
 export function tokens(s: string): string[] {
   const normalized = normalizeName(s);
   if (!normalized) return [];

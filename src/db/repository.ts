@@ -1,4 +1,4 @@
-import { normalizeName, scoreCandidate } from '@/lib/fuzzy';
+import { isPlaceholderName, normalizeName, scoreCandidate } from '@/lib/fuzzy';
 import { uuid } from '@/lib/uuid';
 import { type CandidateSubject, db, localRepo } from './local';
 import { fetchAllSubjects, hasRemote, remoteRepo } from './remote';
@@ -55,6 +55,11 @@ class HybridRepository implements AssessmentRepository {
   async searchSubjects(query: string, limit = 5): Promise<CandidateSubject[]> {
     const trimmed = query.trim();
     if (!trimmed) return [];
+    // Don't offer existing "test" / "asdf" rows as candidates — those are
+    // probably *other people* who also typed junk. Let the user create a
+    // fresh row. This keeps the combobox from auto-suggesting a merge that
+    // createSubject would refuse anyway.
+    if (isPlaceholderName(trimmed)) return [];
 
     const local = await localRepo.searchSubjects(query, 50);
     const localById = new Map(local.map((c) => [c.subject.id, c]));
@@ -113,7 +118,11 @@ class HybridRepository implements AssessmentRepository {
     const trimmed = canonicalName.trim();
     const key = normalizeName(trimmed);
 
-    if (key) {
+    // Placeholder names ("test", "asdf", "123", "xxxx"…) likely belong to
+    // different people who both typed junk. Merging them would conflate
+    // strangers, which is far worse than having two tidy-up rows to merge
+    // in /admin. So: for placeholders, always create a fresh subject.
+    if (key && !isPlaceholderName(trimmed)) {
       const localAll = await localRepo.listSubjects();
       const localHit = localAll.find(
         (s) =>
