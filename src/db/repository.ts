@@ -97,8 +97,66 @@ class HybridRepository implements AssessmentRepository {
     return localRepo.listSubjects();
   }
 
+  /**
+   * Dedup happens here, not only in the combobox. Some users type a name but
+   * never pick a dropdown candidate (or just hit Next before the suggestions
+   * render) — without this, we'd happily blow a second "Yingxu" row into D1.
+   * Path:
+   *   1. Check local IndexedDB for any subject whose canonicalName or aliases
+   *      normalize to the same key. If found, reuse it (promoting the typed
+   *      variant to an alias).
+   *   2. If still nothing, fetch all remote subjects and try the same match.
+   *      On hit, mirror remote → local and reuse the remote id.
+   *   3. Only if both misses do we actually create a fresh subject.
+   */
   async createSubject(canonicalName: string, aliases?: string[], tags?: string[]) {
-    const s = await localRepo.createSubject(canonicalName, aliases, tags);
+    const trimmed = canonicalName.trim();
+    const key = normalizeName(trimmed);
+
+    if (key) {
+      const localAll = await localRepo.listSubjects();
+      const localHit = localAll.find(
+        (s) =>
+          normalizeName(s.canonicalName) === key ||
+          s.aliases.some((a) => normalizeName(a) === key),
+      );
+      if (localHit) {
+        if (
+          trimmed !== localHit.canonicalName &&
+          !localHit.aliases.some((a) => a === trimmed)
+        ) {
+          await this.addAlias(localHit.id, trimmed);
+          return (await localRepo.getSubject(localHit.id)) ?? localHit;
+        }
+        return localHit;
+      }
+
+      if (await hasRemote()) {
+        try {
+          const remoteAll = await fetchAllSubjects();
+          const remoteHit = remoteAll.find(
+            (s) =>
+              normalizeName(s.canonicalName) === key ||
+              s.aliases.some((a) => normalizeName(a) === key),
+          );
+          if (remoteHit) {
+            await localRepo.upsertSubjectMirror(remoteHit);
+            if (
+              trimmed !== remoteHit.canonicalName &&
+              !remoteHit.aliases.some((a) => a === trimmed)
+            ) {
+              await this.addAlias(remoteHit.id, trimmed);
+              return (await localRepo.getSubject(remoteHit.id)) ?? remoteHit;
+            }
+            return remoteHit;
+          }
+        } catch {
+          /* remote hiccup — fall through to fresh create */
+        }
+      }
+    }
+
+    const s = await localRepo.createSubject(trimmed, aliases, tags);
     await this.pushSubject(s);
     return s;
   }
@@ -193,10 +251,32 @@ class HybridRepository implements AssessmentRepository {
     return localRepo.clearAll();
   }
 
+  /**
+   * Push a local subject row to the server. Handles the concurrent-race case
+   * where the server dedup catches a duplicate that slipped past client-side
+   * checks: the server responds with `mergedInto: <winnerId>`, and we rewrite
+   * any local assessments whose subjectId points at the (losing) local row,
+   * then delete the loser and mirror the winner locally.
+   */
   private async pushSubject(s: Subject) {
     if (!(await hasRemote())) return;
     try {
-      await remoteRepo.upsertSubject(s);
+      const { mergedInto } = await remoteRepo.upsertSubject(s);
+      if (mergedInto && mergedInto !== s.id) {
+        const winner = (await fetchAllSubjects().catch(() => [])).find(
+          (x) => x.id === mergedInto,
+        );
+        if (winner) await localRepo.upsertSubjectMirror(winner);
+        const reassigned = await localRepo.reassignAssessmentsSubject(s.id, mergedInto);
+        // Push the rewritten assessments back to the server so the remote
+        // rows pick up the winning subjectId too (the initial POSTs may
+        // already have landed pointing at the loser).
+        for (const id of reassigned) {
+          const a = await localRepo.getAssessment(id);
+          if (a) await this.pushAssessment(a);
+        }
+        await localRepo.deleteSubject(s.id);
+      }
     } catch {
       await enqueueJob('subject', s.id);
     }

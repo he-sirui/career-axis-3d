@@ -85,6 +85,15 @@ interface SubjectPayload {
   createdAt: number;
 }
 
+function normalizeNameServer(s: string): string {
+  return s
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s._\-,'"]+/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
 async function postSubject(request: Request, env: Env): Promise<Response> {
   let body: SubjectPayload;
   try {
@@ -107,6 +116,39 @@ async function postSubject(request: Request, env: Env): Promise<Response> {
     ? body.tags.filter((t): t is string => typeof t === 'string').slice(0, 20)
     : [];
   const createdAt = Number.isFinite(body.createdAt) ? body.createdAt : Date.now();
+
+  // Server-side dedup: if a subject with the same normalized canonical_name
+  // (or whose aliases include this normalized key) already exists under a
+  // different id, reuse that id. This catches the last-mile race: two tabs
+  // both saw a clean slate, both called createSubject concurrently, both
+  // reached here. Whichever lost the race folds into the winner.
+  const key = normalizeNameServer(body.canonicalName);
+  if (key) {
+    const { results } = await env.DB.prepare(
+      'SELECT id, canonical_name, aliases FROM subjects',
+    ).all<{ id: string; canonical_name: string; aliases: string }>();
+    for (const row of results) {
+      const names = [row.canonical_name, ...safeParseArray(row.aliases)];
+      if (names.some((n) => normalizeNameServer(n) === key)) {
+        if (row.id !== body.id) {
+          // Point the caller at the existing row. The client will mirror it
+          // locally and attach its assessment to this id instead.
+          const existingAliases = safeParseArray(row.aliases);
+          if (
+            row.canonical_name.trim() !== body.canonicalName.trim() &&
+            !existingAliases.includes(body.canonicalName.trim())
+          ) {
+            existingAliases.push(body.canonicalName.trim());
+            await env.DB.prepare('UPDATE subjects SET aliases = ? WHERE id = ?')
+              .bind(JSON.stringify(existingAliases), row.id)
+              .run();
+          }
+          return json({ ok: true, mergedInto: row.id });
+        }
+        break;
+      }
+    }
+  }
 
   await env.DB.prepare(
     `INSERT INTO subjects (id, canonical_name, aliases, tags, created_at)

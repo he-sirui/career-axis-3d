@@ -19,7 +19,7 @@ const PATHS = {
   adminAssessments: '/api/assessments/admin',
 } as const;
 
-async function postJson(path: string, payload: unknown): Promise<void> {
+async function postJson<T = unknown>(path: string, payload: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -29,6 +29,7 @@ async function postJson(path: string, payload: unknown): Promise<void> {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${path} → ${res.status} ${text}`);
   }
+  return (await res.json().catch(() => ({}))) as T;
 }
 
 async function reachable(): Promise<boolean> {
@@ -61,15 +62,22 @@ export async function hasRemote(): Promise<boolean> {
 }
 
 export class RemoteRepository {
-  async upsertSubject(s: Subject): Promise<void> {
+  /**
+   * Sends the local subject row to the server. The server's dedup step may
+   * reply with `{ ok: true, mergedInto: <existingId> }` when a duplicate
+   * name already lives under a different id — the caller should then rewrite
+   * local assessments to point at that winning id instead of the loser.
+   */
+  async upsertSubject(s: Subject): Promise<{ mergedInto?: string }> {
     if (!(await isRemoteEnabled())) throw new Error('Remote API not reachable');
-    await postJson(PATHS.subjects, {
+    const res = await postJson<{ ok?: boolean; mergedInto?: string }>(PATHS.subjects, {
       id: s.id,
       canonicalName: s.canonicalName,
       aliases: s.aliases,
       tags: s.tags,
       createdAt: s.createdAt,
     });
+    return { mergedInto: res.mergedInto };
   }
 
   async upsertAssessment(a: Assessment): Promise<void> {

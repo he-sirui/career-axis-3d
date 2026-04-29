@@ -129,6 +129,25 @@ export class LocalRepository {
   }
 
   /**
+   * Rewrite every assessment that references `fromSubjectId` to reference
+   * `toSubjectId`. Returns the ids of the reassigned rows so the caller can
+   * re-push them if needed. Used when the server's name-dedup folds a loser
+   * subject into a winner after the client already POSTed assessments.
+   */
+  async reassignAssessmentsSubject(
+    fromSubjectId: string,
+    toSubjectId: string,
+  ): Promise<string[]> {
+    const victims = await db.assessments.where('subjectId').equals(fromSubjectId).toArray();
+    const ids: string[] = [];
+    for (const v of victims) {
+      await db.assessments.update(v.id, { subjectId: toSubjectId });
+      ids.push(v.id);
+    }
+    return ids;
+  }
+
+  /**
    * Upsert a subject row locally, preserving its `id`. Used to mirror
    * remote-only subjects into IndexedDB when the user picks them in the
    * combobox, so subsequent local-only reads still see them.
