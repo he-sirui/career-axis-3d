@@ -53,26 +53,36 @@ export function SubjectList({
           {rows.map(({ subject, self, observer, latestAt }) => {
             const selected = selectedIds.has(subject.id);
             const active = subject.id === activeId;
+            const isAnon = subject.id === ANONYMOUS_SUBJECT_ID;
+            const displayName = isAnon ? (isZh ? '匿名提交' : 'Anonymous') : subject.canonicalName;
             return (
               <li
                 key={subject.id}
                 className={cn('flex items-center gap-3 px-4 py-3 text-sm', active && 'bg-muted')}
               >
-                <input
-                  type="checkbox"
-                  checked={selected}
-                  onChange={() => onToggle(subject.id)}
-                  aria-label={`Select ${subject.canonicalName}`}
-                  className="size-4 accent-foreground"
-                />
+                {isAnon ? (
+                  // Anonymous row can't be merged or selected — it's a bucket,
+                  // not a real subject. Placeholder keeps the row aligned.
+                  <span className="size-4" aria-hidden />
+                ) : (
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => onToggle(subject.id)}
+                    aria-label={`Select ${subject.canonicalName}`}
+                    className="size-4 accent-foreground"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => onSelectSingle(subject.id)}
                   className="flex flex-1 items-center justify-between gap-3 text-left"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium">{subject.canonicalName}</div>
-                    {subject.aliases.length > 0 && (
+                    <div className={cn('font-medium', isAnon && 'text-muted-foreground italic')}>
+                      {displayName}
+                    </div>
+                    {!isAnon && subject.aliases.length > 0 && (
                       <div className="truncate text-xs text-muted-foreground">
                         {subject.aliases.join(', ')}
                       </div>
@@ -94,22 +104,51 @@ export function SubjectList({
   );
 }
 
+/**
+ * Sentinel subject id used to group anonymous assessments (those posted
+ * without a subjectId) into one pseudo-row in the Admin list. Never exists
+ * in D1 — Admin.tsx detects it and renders a limited detail view.
+ */
+export const ANONYMOUS_SUBJECT_ID = '__anonymous__';
+
 export function computeRows(subjects: Subject[], assessments: Assessment[]): Row[] {
   const bySubject = new Map<string, { self: number; observer: number; latestAt: number }>();
+  let anon: { self: number; observer: number; latestAt: number; earliestAt: number } | null = null;
   for (const a of assessments) {
-    if (!a.subjectId) continue;
+    if (!a.subjectId) {
+      if (!anon) anon = { self: 0, observer: 0, latestAt: 0, earliestAt: a.createdAt };
+      if (a.source === 'self') anon.self++;
+      else anon.observer++;
+      anon.latestAt = Math.max(anon.latestAt, a.createdAt);
+      anon.earliestAt = Math.min(anon.earliestAt, a.createdAt);
+      continue;
+    }
     const entry = bySubject.get(a.subjectId) ?? { self: 0, observer: 0, latestAt: 0 };
     if (a.source === 'self') entry.self++;
     else entry.observer++;
     entry.latestAt = Math.max(entry.latestAt, a.createdAt);
     bySubject.set(a.subjectId, entry);
   }
-  return subjects
-    .map((s) => ({
-      subject: s,
-      ...(bySubject.get(s.id) ?? { self: 0, observer: 0, latestAt: s.createdAt }),
-    }))
-    .sort((a, b) => b.latestAt - a.latestAt);
+  const named: Row[] = subjects.map((s) => ({
+    subject: s,
+    ...(bySubject.get(s.id) ?? { self: 0, observer: 0, latestAt: s.createdAt }),
+  }));
+  if (anon) {
+    named.push({
+      subject: {
+        id: ANONYMOUS_SUBJECT_ID,
+        canonicalName: '__anonymous__',
+        aliases: [],
+        tags: [],
+        createdAt: anon.earliestAt,
+        updatedAt: anon.latestAt,
+      },
+      self: anon.self,
+      observer: anon.observer,
+      latestAt: anon.latestAt,
+    });
+  }
+  return named.sort((a, b) => b.latestAt - a.latestAt);
 }
 
 function relativeTime(ts: number, isZh: boolean): string {

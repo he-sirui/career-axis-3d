@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { AdminGate } from '@/components/admin/AdminGate';
 import { DataActions } from '@/components/admin/DataActions';
 import { SubjectDetail } from '@/components/admin/SubjectDetail';
-import { computeRows, SubjectList } from '@/components/admin/SubjectList';
+import {
+  ANONYMOUS_SUBJECT_ID,
+  computeRows,
+  SubjectList,
+} from '@/components/admin/SubjectList';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { clearToken } from '@/db/adminAuth';
@@ -63,10 +67,24 @@ export function Admin() {
   }
 
   const rows = computeRows(subjects, assessments);
-  const activeSubject = subjects.find((s) => s.id === activeId) ?? null;
-  const activeAssessments = activeSubject
-    ? assessments.filter((a) => a.subjectId === activeSubject.id)
-    : [];
+  // The Anonymous bucket isn't a real subjects row — resolve it specially
+  // so admins can still inspect/delete individual anonymous assessments.
+  const isAnonActive = activeId === ANONYMOUS_SUBJECT_ID;
+  const activeSubject = isAnonActive
+    ? ({
+        id: ANONYMOUS_SUBJECT_ID,
+        canonicalName: isZh ? '匿名提交' : 'Anonymous',
+        aliases: [],
+        tags: [],
+        createdAt: 0,
+        updatedAt: 0,
+      } as Subject)
+    : (subjects.find((s) => s.id === activeId) ?? null);
+  const activeAssessments = isAnonActive
+    ? assessments.filter((a) => !a.subjectId)
+    : activeSubject
+      ? assessments.filter((a) => a.subjectId === activeSubject.id)
+      : [];
 
   const toggleId = (id: string) => {
     setSelectedIds((prev) => {
@@ -97,6 +115,22 @@ export function Admin() {
 
   const handleDeleteSubject = async () => {
     if (!activeSubject) return;
+    if (isAnonActive) {
+      // No subject row to cascade on. Delete each anonymous assessment
+      // individually instead.
+      if (
+        !confirm(
+          `Delete all ${activeAssessments.length} anonymous assessments? This cannot be undone.`,
+        )
+      )
+        return;
+      for (const a of activeAssessments) {
+        await adminDeleteAssessment(a.id);
+      }
+      setActiveId(null);
+      refresh();
+      return;
+    }
     if (
       !confirm(
         `Delete "${activeSubject.canonicalName}" and all ${activeAssessments.length} assessments?`,
