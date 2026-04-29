@@ -152,4 +152,31 @@ export async function fetchPublicAssessments(): Promise<Assessment[]> {
   }));
 }
 
+/**
+ * Read every subject row the server knows about. Used by the assessment
+ * combobox so a user on a fresh device can still see (and link to) subjects
+ * that other browsers already created, instead of blindly making duplicates.
+ * Returns [] if the remote is unreachable.
+ */
+export async function fetchAllSubjects(): Promise<Subject[]> {
+  if (!(await isRemoteEnabled())) return [];
+  const res = await fetch(`${API_BASE}${PATHS.subjects}`);
+  if (!res.ok) throw new Error(`subjects fetch failed: ${res.status}`);
+  const rows = (await res.json()) as Array<{
+    id: string;
+    canonicalName: string;
+    aliases: string[];
+    tags: string[];
+    createdAt: number;
+  }>;
+  return rows.map((r) => ({
+    id: r.id,
+    canonicalName: r.canonicalName,
+    aliases: r.aliases,
+    tags: r.tags,
+    createdAt: r.createdAt,
+    updatedAt: r.createdAt,
+  }));
+}
+
 export const remoteRepo = new RemoteRepository();

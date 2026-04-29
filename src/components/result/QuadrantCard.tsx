@@ -23,7 +23,7 @@ export function QuadrantCard({ coords }: Props) {
       <div className="grid gap-0 md:grid-cols-[minmax(0,280px)_1fr]">
         <div
           className="flex items-center justify-center p-4 md:p-8"
-          style={{ backgroundColor: '#f4f1ea' }}
+          style={{ backgroundColor: '#ffffff' }}
         >
           <img
             src={octant.image}

@@ -128,6 +128,25 @@ export class LocalRepository {
     }
   }
 
+  /**
+   * Upsert a subject row locally, preserving its `id`. Used to mirror
+   * remote-only subjects into IndexedDB when the user picks them in the
+   * combobox, so subsequent local-only reads still see them.
+   */
+  async upsertSubjectMirror(s: Subject): Promise<void> {
+    const existing = await db.subjects.get(s.id);
+    if (existing) {
+      await db.subjects.update(s.id, {
+        canonicalName: s.canonicalName,
+        aliases: s.aliases,
+        tags: s.tags,
+        updatedAt: Date.now(),
+      });
+      return;
+    }
+    await db.subjects.add({ ...s, updatedAt: Date.now() });
+  }
+
   async getAssessment(id: string): Promise<Assessment | undefined> {
     return db.assessments.get(id);
   }

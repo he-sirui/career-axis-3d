@@ -1,6 +1,7 @@
+import { normalizeName, scoreCandidate } from '@/lib/fuzzy';
 import { uuid } from '@/lib/uuid';
 import { type CandidateSubject, db, localRepo } from './local';
-import { hasRemote, remoteRepo } from './remote';
+import { fetchAllSubjects, hasRemote, remoteRepo } from './remote';
 import type { Assessment, Source, Subject, SyncJob } from './schema';
 
 export interface AssessmentRepository {
@@ -39,8 +40,55 @@ export interface AssessmentRepository {
  * are queued for later.
  */
 class HybridRepository implements AssessmentRepository {
-  searchSubjects(query: string, limit?: number) {
-    return localRepo.searchSubjects(query, limit);
+  /**
+   * Merge local + remote candidates so a fresh browser still sees subjects
+   * created on other devices. Without this, users on a clean IndexedDB would
+   * fail to find existing Subjects and create remote duplicates.
+   *
+   * Merge rules:
+   *   - dedup by `id` (local wins — it may have the freshest aliases)
+   *   - after id-dedup, dedup by normalized canonicalName too, so that
+   *     historical remote duplicates collapse into one row in the dropdown
+   *   - assessment counts come from local only (the remote has a public
+   *     projection that hides subject_id, so we can't count reliably)
+   */
+  async searchSubjects(query: string, limit = 5): Promise<CandidateSubject[]> {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+
+    const local = await localRepo.searchSubjects(query, 50);
+    const localById = new Map(local.map((c) => [c.subject.id, c]));
+
+    let remoteCandidates: CandidateSubject[] = [];
+    if (await hasRemote()) {
+      try {
+        const remoteAll = await fetchAllSubjects();
+        for (const s of remoteAll) {
+          if (localById.has(s.id)) continue;
+          const match = scoreCandidate(trimmed, [s.canonicalName, ...s.aliases]);
+          if (!match) continue;
+          remoteCandidates.push({
+            subject: s,
+            score: match.score,
+            reason: match.reason,
+            counts: { self: 0, observer: 0 },
+          });
+        }
+      } catch {
+        /* remote hiccup — local-only is fine */
+      }
+    }
+
+    const merged = [...local, ...remoteCandidates];
+    // Collapse name-duplicates (keep highest score — local wins on ties
+    // because it's iterated first).
+    const byName = new Map<string, CandidateSubject>();
+    for (const c of merged) {
+      const key = normalizeName(c.subject.canonicalName);
+      const prev = byName.get(key);
+      if (!prev || c.score > prev.score) byName.set(key, c);
+    }
+    return [...byName.values()].sort((a, b) => b.score - a.score).slice(0, limit);
   }
   getSubject(id: string) {
     return localRepo.getSubject(id);
@@ -69,6 +117,18 @@ class HybridRepository implements AssessmentRepository {
   }
 
   async saveAssessment(a: Assessment) {
+    // If the assessment links a subject we haven't seen locally (e.g. picked
+    // from the remote-aware combobox on a fresh browser), pull it into local
+    // first so Admin views and peer-comparison counts stay consistent.
+    if (a.subjectId && !(await localRepo.getSubject(a.subjectId))) {
+      try {
+        const all = await fetchAllSubjects();
+        const remote = all.find((s) => s.id === a.subjectId);
+        if (remote) await localRepo.upsertSubjectMirror(remote);
+      } catch {
+        /* remote hiccup — proceed; the subjects.update no-op is harmless */
+      }
+    }
     await localRepo.saveAssessment(a);
     await this.pushAssessment(a);
   }
