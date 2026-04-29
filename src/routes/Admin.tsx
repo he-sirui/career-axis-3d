@@ -5,8 +5,9 @@ import { AdminGate } from '@/components/admin/AdminGate';
 import { DataActions } from '@/components/admin/DataActions';
 import { SubjectDetail } from '@/components/admin/SubjectDetail';
 import {
-  ANONYMOUS_SUBJECT_ID,
+  assessmentIdFromAnonymousRow,
   computeRows,
+  isAnonymousRowId,
   SubjectList,
 } from '@/components/admin/SubjectList';
 import { AppShell } from '@/components/layout/AppShell';
@@ -67,21 +68,29 @@ export function Admin() {
   }
 
   const rows = computeRows(subjects, assessments);
-  // The Anonymous bucket isn't a real subjects row — resolve it specially
-  // so admins can still inspect/delete individual anonymous assessments.
-  const isAnonActive = activeId === ANONYMOUS_SUBJECT_ID;
+  // Each anonymous assessment is a row of its own — resolve the active id
+  // back to that single assessment, and build a synthetic Subject so the
+  // detail pane renders the same shape as a real subject.
+  const isAnonActive = activeId != null && isAnonymousRowId(activeId);
+  const activeAnonAssessment = isAnonActive
+    ? assessments.find((a) => a.id === assessmentIdFromAnonymousRow(activeId))
+    : undefined;
   const activeSubject = isAnonActive
-    ? ({
-        id: ANONYMOUS_SUBJECT_ID,
-        canonicalName: isZh ? '匿名提交' : 'Anonymous',
-        aliases: [],
-        tags: [],
-        createdAt: 0,
-        updatedAt: 0,
-      } as Subject)
+    ? activeAnonAssessment
+      ? ({
+          id: activeId,
+          canonicalName: isZh ? '匿名提交' : 'Anonymous',
+          aliases: [],
+          tags: [],
+          createdAt: activeAnonAssessment.createdAt,
+          updatedAt: activeAnonAssessment.createdAt,
+        } as Subject)
+      : null
     : (subjects.find((s) => s.id === activeId) ?? null);
   const activeAssessments = isAnonActive
-    ? assessments.filter((a) => !a.subjectId)
+    ? activeAnonAssessment
+      ? [activeAnonAssessment]
+      : []
     : activeSubject
       ? assessments.filter((a) => a.subjectId === activeSubject.id)
       : [];
@@ -116,17 +125,11 @@ export function Admin() {
   const handleDeleteSubject = async () => {
     if (!activeSubject) return;
     if (isAnonActive) {
-      // No subject row to cascade on. Delete each anonymous assessment
-      // individually instead.
-      if (
-        !confirm(
-          `Delete all ${activeAssessments.length} anonymous assessments? This cannot be undone.`,
-        )
-      )
-        return;
-      for (const a of activeAssessments) {
-        await adminDeleteAssessment(a.id);
-      }
+      // An anonymous row stands in for a single assessment — just delete
+      // that one, there's no subjects row to cascade on.
+      if (!activeAnonAssessment) return;
+      if (!confirm('Delete this anonymous assessment? This cannot be undone.')) return;
+      await adminDeleteAssessment(activeAnonAssessment.id);
       setActiveId(null);
       refresh();
       return;
@@ -198,6 +201,7 @@ export function Admin() {
                 onClose={() => setActiveId(null)}
                 onDeleteAssessment={handleDeleteAssessment}
                 onDeleteSubject={handleDeleteSubject}
+                isAnonymous={isAnonActive}
               />
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">

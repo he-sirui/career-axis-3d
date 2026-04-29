@@ -12,6 +12,12 @@ interface Props {
   onClose: () => void;
   onDeleteAssessment: (id: string) => void;
   onDeleteSubject: () => void;
+  /**
+   * When true, the "delete subject" button deletes only this one measurement
+   * and is relabelled accordingly (anonymous rows have no subjects row to
+   * cascade on).
+   */
+  isAnonymous?: boolean;
 }
 
 export function SubjectDetail({
@@ -20,6 +26,7 @@ export function SubjectDetail({
   onClose,
   onDeleteAssessment,
   onDeleteSubject,
+  isAnonymous,
 }: Props) {
   const { i18n } = useTranslation();
   const isZh = i18n.resolvedLanguage === 'zh';
@@ -108,7 +115,13 @@ export function SubjectDetail({
       <div className="flex justify-end">
         <Button variant="ghost" size="sm" onClick={onDeleteSubject}>
           <Trash2 size={14} />
-          {isZh ? '删除该对象（含所有测评）' : 'Delete subject (and all measurements)'}
+          {isAnonymous
+            ? isZh
+              ? '删除该匿名测评'
+              : 'Delete this anonymous measurement'
+            : isZh
+              ? '删除该对象（含所有测评）'
+              : 'Delete subject (and all measurements)'}
         </Button>
       </div>
     </div>

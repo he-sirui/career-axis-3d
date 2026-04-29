@@ -53,7 +53,7 @@ export function SubjectList({
           {rows.map(({ subject, self, observer, latestAt }) => {
             const selected = selectedIds.has(subject.id);
             const active = subject.id === activeId;
-            const isAnon = subject.id === ANONYMOUS_SUBJECT_ID;
+            const isAnon = isAnonymousRowId(subject.id);
             const displayName = isAnon ? (isZh ? '匿名提交' : 'Anonymous') : subject.canonicalName;
             return (
               <li
@@ -105,22 +105,49 @@ export function SubjectList({
 }
 
 /**
- * Sentinel subject id used to group anonymous assessments (those posted
- * without a subjectId) into one pseudo-row in the Admin list. Never exists
- * in D1 — Admin.tsx detects it and renders a limited detail view.
+ * Prefix used on synthetic "subject" rows that stand in for individual
+ * anonymous assessments. We can't know whether two anonymous submissions
+ * are the same person, so each assessment gets its own row instead of
+ * being bucketed together.
+ *
+ * The full id format is `__anon__:<assessmentId>`. Admin.tsx looks for
+ * this prefix and resolves back to the underlying assessment.
  */
-export const ANONYMOUS_SUBJECT_ID = '__anonymous__';
+export const ANONYMOUS_ROW_PREFIX = '__anon__:';
+
+export function isAnonymousRowId(id: string): boolean {
+  return id.startsWith(ANONYMOUS_ROW_PREFIX);
+}
+
+export function anonymousRowIdFor(assessmentId: string): string {
+  return `${ANONYMOUS_ROW_PREFIX}${assessmentId}`;
+}
+
+export function assessmentIdFromAnonymousRow(rowId: string): string {
+  return rowId.slice(ANONYMOUS_ROW_PREFIX.length);
+}
 
 export function computeRows(subjects: Subject[], assessments: Assessment[]): Row[] {
   const bySubject = new Map<string, { self: number; observer: number; latestAt: number }>();
-  let anon: { self: number; observer: number; latestAt: number; earliestAt: number } | null = null;
+  const anonRows: Row[] = [];
   for (const a of assessments) {
     if (!a.subjectId) {
-      if (!anon) anon = { self: 0, observer: 0, latestAt: 0, earliestAt: a.createdAt };
-      if (a.source === 'self') anon.self++;
-      else anon.observer++;
-      anon.latestAt = Math.max(anon.latestAt, a.createdAt);
-      anon.earliestAt = Math.min(anon.earliestAt, a.createdAt);
+      // Each anonymous assessment shows up as its own row. We deliberately
+      // DO NOT aggregate — two anonymous submissions aren't necessarily the
+      // same person, and treating them as one would fabricate a summary.
+      anonRows.push({
+        subject: {
+          id: anonymousRowIdFor(a.id),
+          canonicalName: '__anonymous__',
+          aliases: [],
+          tags: [],
+          createdAt: a.createdAt,
+          updatedAt: a.createdAt,
+        },
+        self: a.source === 'self' ? 1 : 0,
+        observer: a.source === 'observer' ? 1 : 0,
+        latestAt: a.createdAt,
+      });
       continue;
     }
     const entry = bySubject.get(a.subjectId) ?? { self: 0, observer: 0, latestAt: 0 };
@@ -133,22 +160,7 @@ export function computeRows(subjects: Subject[], assessments: Assessment[]): Row
     subject: s,
     ...(bySubject.get(s.id) ?? { self: 0, observer: 0, latestAt: s.createdAt }),
   }));
-  if (anon) {
-    named.push({
-      subject: {
-        id: ANONYMOUS_SUBJECT_ID,
-        canonicalName: '__anonymous__',
-        aliases: [],
-        tags: [],
-        createdAt: anon.earliestAt,
-        updatedAt: anon.latestAt,
-      },
-      self: anon.self,
-      observer: anon.observer,
-      latestAt: anon.latestAt,
-    });
-  }
-  return named.sort((a, b) => b.latestAt - a.latestAt);
+  return [...named, ...anonRows].sort((a, b) => b.latestAt - a.latestAt);
 }
 
 function relativeTime(ts: number, isZh: boolean): string {
