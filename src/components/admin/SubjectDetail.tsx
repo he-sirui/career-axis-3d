@@ -57,10 +57,12 @@ export function SubjectDetail({
         </Button>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
-        <SummaryBlock label={isZh ? '自测汇总' : 'Self summary'} summary={selfSummary} />
-        <SummaryBlock label={isZh ? '代评汇总' : 'Observer summary'} summary={obsSummary} />
-      </div>
+      {!isAnonymous && (
+        <div className="grid grid-cols-2 gap-3">
+          <SummaryBlock label={isZh ? '自测汇总' : 'Self summary'} summary={selfSummary} />
+          <SummaryBlock label={isZh ? '代评汇总' : 'Observer summary'} summary={obsSummary} />
+        </div>
+      )}
 
       <section className="space-y-2">
         <h4 className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
