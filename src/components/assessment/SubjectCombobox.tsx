@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function SubjectCombobox({ value, onChange, selected, onSelect, placeholder }: Props) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const [candidates, setCandidates] = useState<CandidateSubject[]>([]);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -98,10 +98,13 @@ export function SubjectCombobox({ value, onChange, selected, onSelect, placehold
                     {c.subject.aliases.join(', ')}
                   </div>
                 )}
-                <div className="mt-1 text-[10px] text-muted-foreground">
-                  #{c.counts.self} {t('common.language') ? 'self' : 'self'} · #{c.counts.observer}{' '}
-                  observer
-                </div>
+                {c.counts.self + c.counts.observer > 0 && (
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    {isZh
+                      ? `已有 ${c.counts.self + c.counts.observer} 条记录`
+                      : `${c.counts.self + c.counts.observer} prior record${c.counts.self + c.counts.observer === 1 ? '' : 's'}`}
+                  </div>
+                )}
               </div>
               {selected?.id === c.subject.id && <Check size={16} />}
             </button>

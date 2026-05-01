@@ -31,15 +31,11 @@ export function IntroStep({ source, intro, onField, onStart }: Props) {
               ? '开始之前'
               : 'Before you start'}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {isObserver
-            ? isZh
-              ? '选择已有对象或输入新名字。'
-              : 'Pick an existing subject or type a new name.'
-            : isZh
-              ? '填写姓名可让未来的代评与你的自测自动关联。'
-              : 'Filling in your name lets future observer assessments link back to this profile.'}
-        </p>
+        {isObserver && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {isZh ? '选择已有对象或输入新名字。' : 'Pick an existing subject or type a new name.'}
+          </p>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -62,15 +58,13 @@ export function IntroStep({ source, intro, onField, onStart }: Props) {
           }
         />
 
-        {intro.selectedSubject ? (
+        {intro.selectedSubject && (
           <p className="text-xs text-muted-foreground">
             {isZh
               ? `将关联到「${intro.selectedSubject.canonicalName}」`
               : `Linked to "${intro.selectedSubject.canonicalName}"`}
           </p>
-        ) : !isObserver && intro.nameInput.trim() ? (
-          <AliasInput aliases={intro.aliases} onChange={(aliases) => onField('aliases', aliases)} />
-        ) : null}
+        )}
       </div>
 
       {isObserver && (
@@ -104,32 +98,5 @@ export function IntroStep({ source, intro, onField, onStart }: Props) {
         )}
       </div>
     </div>
-  );
-}
-
-function AliasInput({ aliases, onChange }: { aliases: string[]; onChange: (a: string[]) => void }) {
-  const { i18n } = useTranslation();
-  const isZh = i18n.resolvedLanguage === 'zh';
-  return (
-    <label className="block space-y-2 rounded-2xl border p-3">
-      <span className="block text-xs text-muted-foreground">
-        {isZh
-          ? '别名（可选，用逗号分隔）— 帮助他人评估时找到你'
-          : 'Aliases (optional, comma-separated) — helps observers find you'}
-      </span>
-      <input
-        defaultValue={aliases.join(', ')}
-        onBlur={(e) => {
-          const list = e.target.value
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
-          onChange(list);
-        }}
-        placeholder={isZh ? '小王, xw, Wang' : 'xw, Wang, Xiao Wang'}
-        className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        spellCheck={false}
-      />
-    </label>
   );
 }
