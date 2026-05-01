@@ -40,7 +40,6 @@ export function Result() {
         createdAt: assessment.createdAt,
         locale,
         qrUrl: origin,
-        siteLabel: origin.replace(/^https?:\/\//, ''),
       });
       const filename = `career-axis-${assessment.id.slice(0, 8)}.png`;
       const title = isZh ? '我的职场坐标' : 'My career axis result';

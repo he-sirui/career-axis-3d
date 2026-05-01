@@ -19,8 +19,6 @@ export interface ShareCardOptions {
   locale: 'zh' | 'en';
   /** Absolute URL embedded in the QR code (typically the share URL). */
   qrUrl: string;
-  /** Site URL printed next to the QR. */
-  siteLabel: string;
 }
 
 const W = 1080;
@@ -233,7 +231,7 @@ function drawAxisRow(
 }
 
 export async function renderShareCard(opts: ShareCardOptions): Promise<Blob> {
-  const { coords, source, subjectName, createdAt, locale, qrUrl, siteLabel } = opts;
+  const { coords, source, subjectName, createdAt, locale, qrUrl } = opts;
   const strings = STRINGS[locale];
 
   const id = quadrantId(coords);
@@ -394,16 +392,14 @@ export async function renderShareCard(opts: ShareCardOptions): Promise<Blob> {
   });
   ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
 
-  // Site label / scan CTA — vertically centered against the QR.
+  // Scan CTA — vertically centered against the QR. URL is no longer
+  // printed next to the QR; the QR alone is enough to scan, and the
+  // text URL was just visual noise.
   ctx.fillStyle = COLOR_FG;
-  ctx.font = `600 30px ${FONT_STACK}`;
+  ctx.font = `600 32px ${FONT_STACK}`;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(strings.scanCta, PAD, qrY + qrSize / 2 - 6);
-
-  ctx.fillStyle = COLOR_MUTED;
-  ctx.font = `500 22px ${FONT_MONO}`;
-  ctx.fillText(siteLabel, PAD, qrY + qrSize / 2 + 30);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(strings.scanCta, PAD, qrY + qrSize / 2);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -428,19 +424,29 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function isMobileUA(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 export async function shareOrDownload(blob: Blob, filename: string, title: string) {
-  // Try Web Share API first (mobile + Safari) for native share sheet.
+  // Only use the native share sheet on mobile. Desktop Safari technically
+  // supports navigator.share too, but a popover is unexpected on desktop —
+  // users want a real file in Downloads. Other desktop browsers don't
+  // support it at all, so this also keeps cross-browser behavior consistent.
   const file = new File([blob], filename, { type: 'image/png' });
   const navAny = navigator as unknown as {
     canShare?: (data: { files?: File[] }) => boolean;
     share?: (data: { files?: File[]; title?: string }) => Promise<void>;
   };
-  if (navAny.canShare?.({ files: [file] }) && navAny.share) {
+  if (isMobileUA() && navAny.canShare?.({ files: [file] }) && navAny.share) {
     try {
       await navAny.share({ files: [file], title });
       return 'shared' as const;
     } catch {
-      // User cancelled or share failed — fall through to download.
+      // User cancelled the share sheet — respect that, don't sneak a
+      // download in as a "consolation prize".
+      return 'cancelled' as const;
     }
   }
   downloadBlob(blob, filename);
