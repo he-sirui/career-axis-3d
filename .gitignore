@@ -27,3 +27,6 @@ coverage
 *.sln
 *.sw?
 .vercel
+
+# Local verification scripts (kept for re-running, not part of the build)
+verify-*.mjs

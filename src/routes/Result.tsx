@@ -1,5 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { ArrowLeft, Download, Share2 } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
@@ -17,6 +17,40 @@ export function Result() {
   const { t, i18n } = useTranslation();
   const { loading, assessment, subject } = useAssessment(id);
   const isZh = i18n.resolvedLanguage === 'zh';
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const handleExport = async () => {
+    if (!assessment) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      // Lazy-load: qrcode + the renderer are 30+KB and only needed when
+      // the user actually clicks Export.
+      const { renderShareCard, shareOrDownload } = await import('@/lib/shareCard');
+      const locale = isZh ? 'zh' : 'en';
+      // Share the site root rather than the result URL — the QR is a CTA
+      // for new visitors, not a deep-link to someone else's result.
+      const origin = window.location.origin;
+      const blob = await renderShareCard({
+        coords: assessment.coords,
+        confidence: assessment.confidence,
+        source: assessment.source,
+        subjectName: subject?.canonicalName ?? null,
+        createdAt: assessment.createdAt,
+        locale,
+        qrUrl: origin,
+        siteLabel: origin.replace(/^https?:\/\//, ''),
+      });
+      const filename = `career-axis-${assessment.id.slice(0, 8)}.png`;
+      const title = isZh ? '我的职场坐标' : 'My career axis result';
+      await shareOrDownload(blob, filename, title);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <AppShell>
@@ -69,10 +103,27 @@ export function Result() {
               <ResultScene current={assessment} />
             </Suspense>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={handleExport} disabled={exporting}>
+                {typeof navigator !== 'undefined' &&
+                'canShare' in navigator &&
+                /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? (
+                  <Share2 size={14} />
+                ) : (
+                  <Download size={14} />
+                )}
+                {exporting
+                  ? isZh
+                    ? '生成中…'
+                    : 'Generating…'
+                  : isZh
+                    ? '导出分享图'
+                    : 'Export share image'}
+              </Button>
               <Button asChild variant="secondary">
                 <Link to="/">{t('common.back')}</Link>
               </Button>
+              {exportError && <span className="text-xs text-red-500">{exportError}</span>}
             </div>
           </div>
         )}

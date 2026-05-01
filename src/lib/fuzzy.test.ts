@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isPlaceholderName,
-  jaroWinkler,
-  normalizeName,
-  scoreCandidate,
-  tokens,
-} from './fuzzy';
+import { isPlaceholderName, jaroWinkler, normalizeName, scoreCandidate, tokens } from './fuzzy';
 
 describe('normalizeName', () => {
   it('trims and lowercases', () => {

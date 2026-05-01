@@ -134,10 +134,7 @@ export class LocalRepository {
    * re-push them if needed. Used when the server's name-dedup folds a loser
    * subject into a winner after the client already POSTed assessments.
    */
-  async reassignAssessmentsSubject(
-    fromSubjectId: string,
-    toSubjectId: string,
-  ): Promise<string[]> {
+  async reassignAssessmentsSubject(fromSubjectId: string, toSubjectId: string): Promise<string[]> {
     const victims = await db.assessments.where('subjectId').equals(fromSubjectId).toArray();
     const ids: string[] = [];
     for (const v of victims) {

@@ -64,7 +64,7 @@ class HybridRepository implements AssessmentRepository {
     const local = await localRepo.searchSubjects(query, 50);
     const localById = new Map(local.map((c) => [c.subject.id, c]));
 
-    let remoteCandidates: CandidateSubject[] = [];
+    const remoteCandidates: CandidateSubject[] = [];
     if (await hasRemote()) {
       try {
         const remoteAll = await fetchAllSubjects();
@@ -126,14 +126,10 @@ class HybridRepository implements AssessmentRepository {
       const localAll = await localRepo.listSubjects();
       const localHit = localAll.find(
         (s) =>
-          normalizeName(s.canonicalName) === key ||
-          s.aliases.some((a) => normalizeName(a) === key),
+          normalizeName(s.canonicalName) === key || s.aliases.some((a) => normalizeName(a) === key),
       );
       if (localHit) {
-        if (
-          trimmed !== localHit.canonicalName &&
-          !localHit.aliases.some((a) => a === trimmed)
-        ) {
+        if (trimmed !== localHit.canonicalName && !localHit.aliases.some((a) => a === trimmed)) {
           await this.addAlias(localHit.id, trimmed);
           return (await localRepo.getSubject(localHit.id)) ?? localHit;
         }
@@ -272,9 +268,7 @@ class HybridRepository implements AssessmentRepository {
     try {
       const { mergedInto } = await remoteRepo.upsertSubject(s);
       if (mergedInto && mergedInto !== s.id) {
-        const winner = (await fetchAllSubjects().catch(() => [])).find(
-          (x) => x.id === mergedInto,
-        );
+        const winner = (await fetchAllSubjects().catch(() => [])).find((x) => x.id === mergedInto);
         if (winner) await localRepo.upsertSubjectMirror(winner);
         const reassigned = await localRepo.reassignAssessmentsSubject(s.id, mergedInto);
         // Push the rewritten assessments back to the server so the remote
